@@ -89,11 +89,15 @@
     </div>
 
     <div class="panel" role="tabpanel" id="p-enter" aria-labelledby="tab-enter" hidden>
-      <h3>Move SOL into the layer</h3>
+      <h3>Move SOL<span class="tkn"> or <span class="sym">$ZCLASSIC</span></span> into the layer</h3>
       <p>One Solana transfer to the vault. The same amount appears in the layer, on a one-time address of yours. From there, paying costs nothing.</p>
       <form id="en-form" novalidate>
+        <fieldset class="seg tkn"><legend class="lab">Move in</legend><div class="opts">
+          <label><input type="radio" name="en-asset" value="sol" checked><span>SOL</span><small>From your Solana wallet</small></label>
+          <label><input type="radio" name="en-asset" value="token"><span class="sym">$ZCLASSIC</span><small>From your Solana wallet</small></label>
+        </div></fieldset>
         <div class="two">
-          <div><label class="lab" for="en-amount">Amount, in SOL</label><input id="en-amount" inputmode="decimal" autocomplete="off" placeholder="0.1" aria-describedby="en-amount-err"><p class="err" id="en-amount-err" role="alert"></p></div>
+          <div><label class="lab" for="en-amount" id="en-amount-lab">Amount, in SOL</label><input id="en-amount" inputmode="decimal" autocomplete="off" placeholder="0.1" aria-describedby="en-amount-err"><p class="err" id="en-amount-err" role="alert"></p></div>
           <div><label class="lab" for="en-note">Note to yourself, optional</label><input id="en-note" autocomplete="off" maxlength="95" placeholder="Only you can read it" aria-describedby="en-note-err"><p class="err" id="en-note-err" role="alert"></p></div>
         </div>
         <div class="row"><button class="btn b1" type="submit" id="en-send">Enter the layer</button><span class="hint" id="en-hint">Your wallet signs one transfer to the vault. The layer credits it once Solana has finalized it, about a minute.</span></div>
@@ -108,11 +112,15 @@
           <label><input type="radio" name="tx-from" value="layer" checked><span>The layer</span><small id="tx-bal">No fee, no minimum</small></label>
           <label><input type="radio" name="tx-from" value="solana"><span>My Solana wallet</span><small>Directly on Solana</small></label>
         </div></fieldset>
+        <fieldset class="seg tkn" id="tx-asset-box"><legend class="lab">Pay with</legend><div class="opts">
+          <label><input type="radio" name="tx-asset" value="sol" checked><span>SOL</span><small id="tx-bal-sol"></small></label>
+          <label><input type="radio" name="tx-asset" value="token"><span class="sym">$ZCLASSIC</span><small id="tx-bal-token"></small></label>
+        </div></fieldset>
         <label class="lab" for="tx-to">To</label>
         <textarea id="tx-to" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="zcc1…" aria-describedby="tx-to-err"></textarea>
         <p class="err" id="tx-to-err" role="alert"></p>
         <div class="two">
-          <div><label class="lab" for="tx-amount">Amount, in SOL</label><input id="tx-amount" inputmode="decimal" autocomplete="off" placeholder="0.05" aria-describedby="tx-amount-err"><p class="err" id="tx-amount-err" role="alert"></p></div>
+          <div><label class="lab" for="tx-amount" id="tx-amount-lab">Amount, in SOL</label><input id="tx-amount" inputmode="decimal" autocomplete="off" placeholder="0.05" aria-describedby="tx-amount-err"><p class="err" id="tx-amount-err" role="alert"></p></div>
           <div><label class="lab" for="tx-note">Note, optional</label><input id="tx-note" autocomplete="off" maxlength="95" placeholder="Only the recipient can read it" aria-describedby="tx-note-err"><p class="err" id="tx-note-err" role="alert"></p></div>
         </div>
         <div class="row"><button class="btn b1" type="submit" id="tx-send">Send</button><span class="hint" id="tx-hint"></span></div>
@@ -189,6 +197,24 @@
     <div class="bhead"><h3>Latest blocks</h3><span class="hint" id="ly-live"></span></div>
     <div id="ly-blocks" aria-live="polite"></div>
   </div>
+</section>
+
+<!-- ─────────────── the token ─────────────── -->
+<section class="sec l2 tkn" id="token">
+  <div class="head"><p class="eyebrow">$ZCLASSIC</p><h2>The token moves inside the layer.</h2>
+  <p>$ZCLASSIC is the token the layer carries. Move it in from your wallet, pay any private address with it at no cost, and take it back to Solana when you want. Like SOL inside the layer, it lands on one-time addresses that only the recipient can find.</p></div>
+  <dl class="facts">
+    <div><dt>Inside the layer</dt><dd><b id="tk-inside">…</b><span id="tk-addr"></span></dd></div>
+    <div><dt>Held by the vault</dt><dd><b id="tk-held">…</b><span id="tk-vault"></span></dd></div>
+    <div><dt>Paying inside</dt><dd><b>No fee</b><span>Nothing moves on Solana, so there is nothing to pay and no SOL to hold.</span></dd></div>
+    <div><dt>Leaving</dt><dd><b id="tk-min">…</b><span>The least an exit can carry. It arrives whole: the operator pays the Solana fee.</span></dd></div>
+  </dl>
+  <div class="ledger">
+    <div><p class="lab">What Solana sees</p><ul><li>Who moved $ZCLASSIC into the vault, and how much</li><li>Which wallet an exit paid, and how much</li><li>The hash of each block</li></ul></div>
+    <div class="hid"><p class="lab">What the blocks never name</p><ul><li>Who holds a one-time address</li><li>That two payments went to the same person</li><li>The notes</li></ul></div>
+  </div>
+  <p class="fine">Amounts are public, as for SOL. The tokens sit in the vault's token account on Solana, in the operator's custody. Mint: <a id="tk-mint" href="#" target="_blank" rel="noopener"></a>.</p>
+  <div class="row"><button class="btn b1" type="button" data-go="enter" data-asset="token" data-symtext="Move {s} in">Move $ZCLASSIC in</button></div>
 </section>
 
 <!-- ─────────────── post-quantum ─────────────── -->
@@ -331,7 +357,9 @@
     <details class="l2"><summary>What is post-quantum here?</summary><p>One thing: SOL behind a <code>zcq1</code> address inside the layer moves only with an ML-DSA-65 signature (FIPS 204), which a quantum computer is not expected to break. Solana itself, the vault and the operator still sign with ed25519, so this protects who can sign inside the layer, not the SOL the vault holds on Solana. That SOL is still in the operator's custody. It does not make anything private.</p></details>
     <details class="l2"><summary>Can I build on it?</summary><p>Yes. The layer has an RPC at <code>/rpc</code>: JSON-RPC 2.0, no key. It reads blocks, balances, the vault and exits, and it takes entries you signed. It serves the layer's ledger; for Solana itself, use a Solana node.</p></details>
     <details class="l2"><summary>What if the operator stops?</summary><p>Nothing moves in the layer until it is back, and exits wait. Payments made directly on Solana do not depend on it.</p></details>
-    <details><summary>Can I receive tokens?</summary><p>SOL only. A one-time address pays its own fee when you collect, and it can only do that with SOL.</p></details>
+    <details class="l1"><summary>Can I receive tokens?</summary><p>SOL only. A one-time address pays its own fee when you collect, and it can only do that with SOL.</p></details>
+    <details class="l2"><summary>Can I receive tokens?</summary><p>Inside the layer: SOL and $ZCLASSIC. Paid directly on Solana: SOL only, because a one-time address pays its own fee when you collect and can only do that with SOL.</p></details>
+    <details class="l2 tkn"><summary>What does $ZCLASSIC do?</summary><p>It is the token the layer carries. You can move it in, pay any private address with it for free, and exit back to Solana. It does not vote, pay fees or earn anything: its role is to be paid privately. The tokens inside sit in the vault's token account, in the operator's custody.</p></details>
     <details><summary>What if I lose my wallet?</summary><p>Your private address is rebuilt from your wallet's signature. Without the wallet there is no way to rebuild it, and this site cannot help.</p></details>
     <details><summary>Does the payer need this site?</summary><p>They need a wallet that knows how to pay a <code>zcc1</code> address. Today that is the Send tab above. The method is public and fits in one file.</p></details>
   </div>

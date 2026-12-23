@@ -55,6 +55,24 @@ if (layer?.open) {
     check(q2.status === 400 && j2?.error?.code === "not-enough", "a well-signed ML-DSA entry from an empty address is read, then refused for lack of funds (" + q2.status + " " + j2?.error?.code + ")");
     const a1 = await get("/api/address?value=" + me.address); check(json(a1.text)?.kind === "post-quantum address", "/api/address reads a zcq1 address"); }
   { const f = await get("/api/feed?limit=5"); check(!f.text.includes("null"), "the registry feed carries no empty value"); }
+  // the token in the layer: what the server says, what the replay finds, what the page says, and what the rules refuse
+  if (layer.token) {
+    const t = layer.token, T = await import("../core/tx.mjs"), Z = await import("../core/stealth.mjs");
+    check(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(t.mint) && t.symbol.length > 0 && /^\d+$/.test(t.inside) && Z.base58.encode(T.tokenAccount(layer.vault, t.mint)) === t.vaultAccount && h?.token?.mint === t.mint && /custody/.test(h.token.custody), "the layer carries $" + t.symbol + ": mint " + t.mint.slice(0, 8) + "…, vault token account " + t.vaultAccount.slice(0, 8) + "… (derived from the vault and the mint)");
+    if (replayed?.state) { const st = replayed.state.token; let sum = 0n, leaving = 0n; for (const v of st.accounts.values()) sum += v; for (const e of st.exits.values()) leaving += e.amount;
+      check((sum === st.inside && st.inside.toString() === t.inside && (!st.mint || st.mint === t.mint)) || all.length !== layer.height, "the replay finds the same tokens inside as the server says (" + t.inside + " units)");
+      if (t.heldOnSolana !== undefined) check(BigInt(t.heldOnSolana) >= st.inside + leaving && t.covered === true, "the vault's token account holds " + t.heldOnSolana + " units for " + (st.inside + leaving) + " owed"); }
+    { const me = Z.randomKeys(), pay = await Z.preparePayment(me.address, ""), scalar = Z.oneTimeScalar(me.s, (await Z.readPayment(pay.memo, me)).tweak), to = Z.base58.encode(Z.publicOf(Z.randomKeys().s));
+      const post = async (tx) => { const r = await fetch(site + "/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(tx) }); return { status: r.status, j: json(await r.text()) }; };
+      const p1 = await post(L.signTokenPay({ scalar, to, amount: 1000n, nonce: 0, chain: layer.chain }));
+      check(p1.status === 400 && p1.j?.error?.code === "not-enough", "a well-signed token payment from an empty address is read, then refused (" + p1.status + " " + p1.j?.error?.code + ")");
+      const p2 = await post({ ...L.signTokenPay({ scalar, to, amount: 1000n, nonce: 0, chain: layer.chain }), amount: "2000" });
+      check(p2.status === 400 && p2.j?.error?.code === "bad-signature", "a token payment whose amount was changed after signing is refused (" + p2.status + " " + p2.j?.error?.code + ")");
+      const p3 = await post({ kind: "tenter", solana: "x", mint: t.mint, to, amount: "5" });
+      check(p3.status === 400 && p3.j?.error?.code === "bad-entry", "nobody can credit tokens by asking: a tenter sent from outside is refused"); }
+    { const page = await get("/"); const docs = await get("/docs"); const ll = await get("/llms.txt");
+      check(/id="token"/.test(page.text) && /name="en-asset"/.test(page.text) && /id="token"/.test(docs.text) && /tenter/.test(docs.text) && ll.text.includes(t.mint), "the page, the docs and llms.txt describe the token in the layer"); }
+  }
   // the layer's RPC: it describes itself, says what the other routes say, hands out blocks that replay, and refuses what it should
   { const { METHODS } = await import("../server/rpc.mjs");
     const call = async (bodyOut, path = "/rpc") => { const r = await fetch(site + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(bodyOut) }); return { status: r.status, j: json(await r.text()) }; };

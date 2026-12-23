@@ -16,6 +16,7 @@ button{cursor:pointer;border:0;background:none}
 code{font-family:var(--mono);font-size:.82em}
 
 [data-layer="off"] .l2,[data-layer="on"] .l1{display:none!important}
+html:not([data-token="on"]) .tkn{display:none!important}
 main{counter-reset:sec}
 .sec>.head>.eyebrow::before{counter-increment:sec;content:counter(sec,decimal-leading-zero) " · "}
 
@@ -160,7 +161,9 @@ summary::-webkit-details-marker{display:none}
 .tick input{width:20px;height:20px;min-height:0;padding:0;flex:none;accent-color:var(--amb)}
 #p-quantum form{margin-top:6px}
 #p-quantum textarea{min-height:0}
-#quantum .ledger{margin-top:24px}
+#quantum .ledger,#token .ledger{margin-top:24px}
+#token .fine a{color:var(--amb);border-bottom:1px solid rgba(242,154,46,.5);overflow-wrap:anywhere}
+#p-enter .seg{margin-top:14px}
 #quantum code,.faq code{font-size:.92em}
 .rpc{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr);border:1px solid var(--line2);background:var(--panel)}
 .rpc-l{padding:10px 30px 30px;min-width:0}

@@ -4,13 +4,14 @@ import { createApp, NODES } from "./app.mjs";
 import { createLayer, operatorKeys, solanaNode } from "./layer.mjs";
 import { blobStore } from "./store-blob.mjs";
 
-// The layer opens only where an operator key and a block store are both set. Without them the site runs without a layer.
+const LINKS = __LINKS__;
+// The layer opens only where an operator key and a block store are both set. Its token is the one named in the site's links. Without them the site runs without a layer.
 let layer = null;
 if (process.env.ZCC_OPERATOR_KEY && process.env.BLOB_READ_WRITE_TOKEN) {
   const nodes = [process.env.SOLANA_RPC, ...NODES].filter(Boolean);
-  layer = createLayer({ store: blobStore({ get, put }), solana: solanaNode(nodes), keys: operatorKeys(process.env.ZCC_OPERATOR_KEY) });
+  layer = createLayer({ store: blobStore({ get, put }), solana: solanaNode(nodes), keys: operatorKeys(process.env.ZCC_OPERATOR_KEY), token: LINKS.ca ? { mint: LINKS.ca, symbol: LINKS.ticker, decimals: LINKS.decimals ?? 6 } : null });
 }
-const app = createApp({ rpcUrl: process.env.SOLANA_RPC || undefined, site: "__SITE__", links: __LINKS__, layer, tickSecret: process.env.CRON_SECRET || "" });
+const app = createApp({ rpcUrl: process.env.SOLANA_RPC || undefined, site: "__SITE__", links: LINKS, layer, tickSecret: process.env.CRON_SECRET || "" });
 const MAX_BODY = 16_000;
 const answer = (res, status, code, message) => { res.statusCode = status; res.setHeader("content-type", "application/json; charset=utf-8"); res.setHeader("cache-control", "no-store"); res.end(JSON.stringify({ error: { code, message } })); };
 

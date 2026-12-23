@@ -86,6 +86,18 @@ The rules are in `core/layer.mjs` (the same file runs in the page and on the ser
 
 It answers from the layer's own ledger and takes entries signed by their sender. It is not a Solana node.
 
+### The token in the layer
+
+The layer carries one token, $ZCLASSIC, on the same path as SOL (`core/layer.mjs`, entries `tenter`, `tpay`, `texit`, `treceipt`).
+
+- **tenter**: tokens reached the vault's token account on Solana, with the memo `zct:1:<one-time address>:<hint>`; the operator credits the one-time address with what Solana recorded.
+- **tpay**: a one-time address pays another in tokens (signed by its key). No fee, and no SOL needed.
+- **texit**: a one-time address asks for its tokens back on Solana. The vault's token account pays the wallet's own token account; the key that writes block hashes pays the fee, so the amount arrives whole.
+- **treceipt**: the Solana transaction that paid a token exit.
+
+An address uses one counter for everything it signs. The state hash covers the token once a token entry exists; earlier blocks keep their hash.
+The tokens inside are in the operator's custody, like the SOL. `node scripts/check-token-mainnet.mjs` asks mainnet to simulate these transactions with the real token; nothing is sent.
+
 ### Post-quantum addresses
 
 Inside the layer, SOL can sit behind an address that only a post-quantum signature can move (`core/quantum.mjs`).

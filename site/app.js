@@ -13,6 +13,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const SIM_PAYER = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 
 const state = { wallets: [], wallet: null, account: null, keys: null, q: null, found: [], busy: false };
+const tok = () => layer.info?.token || null; // the layer's token, when it carries one
+const units = (n) => T.unitsToText(n, tok()?.decimals ?? 6);
+const sym = () => "$" + (tok()?.symbol || "");
 const layer = { on: document.documentElement.dataset.layer === "on", info: null, chain: null, state: null, head: null, blocks: [], mine: [], scanned: 0, scannedFor: null };
 
 /* ── talking to Solana, through the site's narrow relay ── */
@@ -143,7 +146,11 @@ tabs.forEach((t, i) => {
     n.focus(); show(n.id.slice(4));
   });
 });
-for (const b of $$("[data-go]")) b.addEventListener("click", () => { show(b.dataset.go); $("#address").scrollIntoView(); });
+for (const b of $$("[data-go]")) b.addEventListener("click", () => {
+  show(b.dataset.go);
+  if (b.dataset.asset) { const r = $('input[name="en-asset"][value="' + b.dataset.asset + '"]'); if (r) { r.checked = true; paintHints(); } }
+  $("#address").scrollIntoView();
+});
 if (/^#(send|collect|receive|enter)$/.test(location.hash)) show(location.hash.slice(1));
 
 /* ── receive ── */
@@ -208,18 +215,20 @@ function fieldError(id, text) {
   err.textContent = text || "";
   return !text;
 }
+const payAsset = () => (useLayer() && tok() && $('input[name="tx-asset"]:checked')?.value === "token" ? "token" : "sol");
+const enterAsset = () => (tok() && $('input[name="en-asset"]:checked')?.value === "token" ? "token" : "sol");
 function readSendForm() {
   let ok = true, lamports = 0n;
   const to = $("#tx-to").value.trim(), note = $("#tx-note").value;
   try { Z.decodeAddress(to); fieldError("tx-to", ""); } catch (e) { ok = fieldError("tx-to", to ? e.message : "Paste the address of the person you are paying. It starts with zcc1."); }
   try {
-    lamports = T.solToLamports($("#tx-amount").value);
+    lamports = payAsset() === "token" ? T.textToUnits($("#tx-amount").value, tok().decimals) : T.solToLamports($("#tx-amount").value);
     if (lamports <= 0n) throw new Error("Enter an amount above zero.");
     if (!useLayer() && lamports < T.RENT_FLOOR) throw new Error("Send at least 0.00089088 SOL: Solana does not allow less in a new address.");
     fieldError("tx-amount", "");
   } catch (e) { ok = fieldError("tx-amount", e.message) && ok; }
   ok = fieldError("tx-note", te.encode(note).length > Z.NOTE_MAX ? "The note is too long. Keep it under 95 bytes." : "") && ok;
-  return ok ? { to, lamports, note } : null;
+  return ok ? { to, lamports, note, asset: payAsset() } : null;
 }
 for (const id of ["tx-to", "tx-amount", "tx-note"]) $("#" + id).addEventListener("blur", () => { if ($("#" + id).value) readSendForm(); });
 $("#tx-form").addEventListener("submit", async (e) => {
@@ -266,17 +275,20 @@ $("#tx-form").addEventListener("submit", async (e) => {
 function paintFound() {
   const box = $("#cl-list");
   const canSpend = state.keys && state.keys.s !== undefined;
-  const movable = (p) => (p.where === "layer" ? p.balance >= L.MIN_EXIT : p.balance > T.FEE);
+  const isToken = (p) => p.where === "layer" && p.asset === "token";
+  const movable = (p) => (isToken(p) ? p.tokens >= L.MIN_TOKEN_EXIT : p.where === "layer" ? p.balance >= L.MIN_EXIT : p.balance > T.FEE);
   const inLayer = state.found.filter((p) => p.where === "layer").reduce((n, p) => n + p.balance, 0n);
+  const tokensIn = state.found.filter(isToken).reduce((n, p) => n + p.tokens, 0n);
   const onChain = state.found.filter((p) => p.where !== "layer").reduce((n, p) => n + p.balance, 0n);
-  const sum = layer.on && state.found.length ? '<p class="sum">In the layer <b>' + T.lamportsToSol(inLayer) + " SOL</b> · On Solana <b>" + T.lamportsToSol(onChain) + " SOL</b></p>" : "";
+  const sum = layer.on && state.found.length ? '<p class="sum">In the layer <b>' + T.lamportsToSol(inLayer) + " SOL</b>" + (tok() ? " and <b>" + units(tokensIn) + " " + esc(sym()) + "</b>" : "") + " · On Solana <b>" + T.lamportsToSol(onChain) + " SOL</b></p>" : "";
   box.innerHTML = sum + state.found.map((p, i) => {
     const when = p.time ? new Date(p.time * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "";
     const inside = p.where === "layer";
     const where = layer.on ? '<span class="where' + (inside ? " in" : "") + '">' + (inside ? "In the layer" : "On Solana") + "</span>" : "";
     const trail = inside ? "block #" + p.height + " · " + esc(short(p.oneTimeAddress, 6)) : link(scan("account", p.oneTimeAddress), short(p.oneTimeAddress, 6)) + " · " + link(scan("tx", p.signature), "payment");
-    const action = movable(p) && canSpend ? '<button class="btn b2 sm" type="button" data-collect="' + i + '">' + (inside ? "Exit" : "Collect") + "</button>" : '<span class="done">' + (movable(p) ? "view only" : p.balance > 0n ? (inside ? "pay with it" : "too small") : inside ? "spent" : "done") + "</span>";
-    return '<div class="pay"><div>' + where + "<b>" + (p.balance > 0n ? T.lamportsToSol(p.balance) + " SOL" : inside ? "Spent" : "Collected") + "</b>" + (p.note ? '<span class="note"> · “' + esc(p.note) + "”</span>" : "") + "<small>" + esc(when) + " · " + trail + "</small></div>" + action + "</div>";
+    const has = isToken(p) ? p.tokens : p.balance;
+    const action = movable(p) && canSpend ? '<button class="btn b2 sm" type="button" data-collect="' + i + '">' + (inside ? "Exit" : "Collect") + "</button>" : '<span class="done">' + (movable(p) ? "view only" : has > 0n ? (inside ? "pay with it" : "too small") : inside ? "spent" : "done") + "</span>";
+    return '<div class="pay"><div>' + where + "<b>" + (has > 0n ? (isToken(p) ? units(p.tokens) + " " + esc(sym()) : T.lamportsToSol(p.balance) + " SOL") : inside ? "Spent" : "Collected") + "</b>" + (p.note ? '<span class="note"> · “' + esc(p.note) + "”</span>" : "") + "<small>" + esc(when) + " · " + trail + "</small></div>" + action + "</div>";
   }).join("");
   $("#cl-dest").hidden = !(canSpend && state.found.some(movable));
 }
@@ -309,8 +321,8 @@ async function scanPayments() {
     }
     state.found = [...(await layerFound()), ...hits.map((h) => ({ ...h, where: "solana" }))]; paintFound();
     if (layer.on && layer.head) count.textContent = "Blocks checked up to #" + layer.head.height + " · " + read + " payment" + (read === 1 ? "" : "s") + " on Solana tried";
-    const all = state.found, open = all.filter((h) => h.balance > 0n);
-    say(msg, all.length ? `${all.length} payment${all.length === 1 ? "" : "s"} to this address, ${open.length} still holding SOL.` : layer.on ? "Nothing at this address yet. Move SOL in from the Enter tab, or post the address and get paid." : "No payment to this address yet. Post it, or send yourself a small one from the Send tab.", all.length ? "ok" : "");
+    const all = state.found, open = all.filter((h) => h.balance > 0n || (h.tokens || 0n) > 0n);
+    say(msg, all.length ? `${all.length} payment${all.length === 1 ? "" : "s"} to this address, ${open.length} still holding ${tok() ? "something" : "SOL"}.` : layer.on ? "Nothing at this address yet. Move SOL in from the Enter tab, or post the address and get paid." : "No payment to this address yet. Post it, or send yourself a small one from the Send tab.", all.length ? "ok" : "");
   } catch (e) { say(msg, esc(explain(e)), "bad"); }
   finally { state.busy = false; $("#cl-scan").disabled = false; }
 }
@@ -321,12 +333,20 @@ async function collect(indexes) {
   try { to = T.toKey($("#cl-to").value); } catch { say(msg, "Enter the Solana address that should receive the money.", "bad"); $("#cl-to").focus(); return; }
   if (state.busy) return;
   state.busy = true;
-  let done = 0, total = 0n;
+  let done = 0, total = 0n, tokensOut = 0n;
   const exits = [];
   try {
     for (const i of indexes) {
       const p = state.found[i];
       if (!p) continue;
+      if (p.where === "layer" && p.asset === "token") {
+        if (p.tokens < L.MIN_TOKEN_EXIT || state.keys.s === undefined) continue;
+        say(msg, `<span>Exiting ${units(p.tokens)} ${esc(sym())}…</span><div class="bar"><i></i></div>`);
+        const out = await layerSubmit(L.signTokenExit({ scalar: Z.oneTimeScalar(state.keys.s, p.tweak), solanaTo: Z.base58.encode(to), amount: p.tokens, nonce: p.nonce, chain: layer.chain }));
+        exits.push({ id: out.id, height: out.height });
+        tokensOut += p.tokens; done++; p.tokens = 0n; p.nonce++; paintFound();
+        continue;
+      }
       if (p.where === "layer") {
         if (p.balance < L.MIN_EXIT || state.keys.s === undefined) continue;
         say(msg, `<span>Exiting ${T.lamportsToSol(p.balance)} SOL…</span><div class="bar"><i></i></div>`);
@@ -343,7 +363,8 @@ async function collect(indexes) {
       const signature = await rpc("sendTransaction", [T.toBase64(tx.bytes), { encoding: "base64", preflightCommitment: "confirmed" }]);
       if (await confirmed(signature)) { p.balance = 0n; done++; total += tx.lamports; paintFound(); }
     }
-    const text = done ? (exits.length ? "Moved " : "Collected ") + `${T.lamportsToSol(total)} SOL from ${done} payment${done === 1 ? "" : "s"}.` : "Nothing was collected.";
+    const what = [total > 0n || !tokensOut ? T.lamportsToSol(total) + " SOL" : "", tokensOut ? units(tokensOut) + " " + esc(sym()) : ""].filter(Boolean).join(" and ");
+    const text = done ? (exits.length ? "Moved " : "Collected ") + `${what} from ${done} payment${done === 1 ? "" : "s"}.` : "Nothing was collected.";
     if (exits.length) {
       say(msg, "<span>" + text + " The exit is sealed in block #" + exits[exits.length - 1].height + '; the vault pays it on Solana within about a minute.</span><div class="bar"><i></i></div>');
       state.busy = false;
@@ -427,6 +448,11 @@ async function layerInfo() {
   try { j = await (await fetch("/api/layer")).json(); } catch { return layer.info; }
   layer.info = j && j.open ? j : null;
   const on = !!layer.info;
+  if ((document.documentElement.dataset.token === "on") !== !!tok()) {
+    document.documentElement.dataset.token = tok() ? "on" : "off";
+    if (tok()) { for (const el of $$(".sym")) el.textContent = sym(); for (const el of $$("[data-symtext]")) el.textContent = el.dataset.symtext.replace("{s}", sym()); }
+    paintHints();
+  }
   if (on !== layer.on) {
     layer.on = on;
     document.documentElement.dataset.layer = on ? "on" : "off";
@@ -456,14 +482,15 @@ async function layerScan() {
     for (const tx of b.entries) {
       if (!tx.hint) continue;
       const hit = await Z.readPayment(tx.hint, state.keys);
-      if (hit && hit.oneTimeAddress === tx.to && !layer.mine.some((m) => m.oneTimeAddress === tx.to)) layer.mine.push({ ...hit, where: "layer", height: b.height, time: b.time, via: tx.kind });
+      if (hit && hit.oneTimeAddress === tx.to && !layer.mine.some((m) => m.oneTimeAddress === tx.to)) layer.mine.push({ ...hit, where: "layer", height: b.height, time: b.time, via: tx.kind, asset: tx.kind === "tenter" || tx.kind === "tpay" ? "token" : "sol" });
     }
     layer.scanned = b.height;
   }
-  for (const m of layer.mine) { const a = layer.state.accounts.get(m.oneTimeAddress) || { balance: 0n, nonce: 0 }; m.balance = a.balance; m.nonce = a.nonce; }
+  for (const m of layer.mine) { const a = layer.state.accounts.get(m.oneTimeAddress) || { balance: 0n, nonce: 0 }; m.balance = a.balance; m.nonce = a.nonce; m.tokens = layer.state.token.accounts.get(m.oneTimeAddress) || 0n; }
   return layer.mine;
 }
 const layerBalance = () => layer.mine.reduce((sum, m) => sum + m.balance, 0n);
+const layerTokens = () => layer.mine.reduce((sum, m) => sum + (m.tokens || 0n), 0n);
 async function layerSubmit(tx) {
   const r = await fetch("/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(tx) });
   const j = await r.json().catch(() => null);
@@ -477,6 +504,14 @@ async function refreshLayer() {
   paintLayer();
 }
 function paintHints() {
+  const t = tok(), payT = payAsset() === "token", enT = enterAsset() === "token";
+  $("#tx-asset-box").hidden = !useLayer();
+  $("#tx-amount-lab").textContent = "Amount, in " + (payT ? sym() : "SOL");
+  $("#en-amount-lab").textContent = "Amount, in " + (enT ? sym() : "SOL");
+  $("#en-amount").placeholder = enT ? "10000" : "0.05";
+  $("#tx-amount").placeholder = payT ? "2500" : "0.05";
+  $("#en-send").textContent = enT ? "Move " + sym() + " in" : "Enter the layer";
+  $("#en-hint").textContent = enT ? "Your wallet signs one transfer of " + sym() + " to the vault's token account. The layer credits it once Solana has finalized it, about a minute." : "Your wallet signs one transfer to the vault. The layer credits it once Solana has finalized it, about a minute.";
   $("#tx-hint").textContent = useLayer() ? "Signed in this page by your one-time address and sealed in the next block. No fee, no minimum." : "Your wallet signs one transfer. The network fee is 0.000005 SOL; the protocol takes nothing.";
   $("#tx-send").textContent = useLayer() ? "Pay in the layer" : "Send";
   if (simulated()) $("#en-hint").textContent = "Local test: Solana is simulated on this machine, so no wallet is asked and no SOL moves.";
@@ -490,6 +525,10 @@ function entryLine(tx) {
   if (tx.kind === "lock") return ["Lock", amount, esc(short(tx.from, 6)) + " → " + esc(short(tx.to, 6)) + " · behind a post-quantum address"];
   if (tx.kind === "qpay") return ["Q-pay", amount, esc(short(tx.from, 6)) + " → " + esc(short(tx.to, 6)) + " · ML-DSA signature"];
   if (tx.kind === "qexit") return ["Q-exit", amount, esc(short(tx.from, 6)) + " → Solana " + onSolana("account", tx.solanaTo, short(tx.solanaTo, 6)) + " · ML-DSA signature"];
+  const tamount = tx.amount ? units(tx.amount) + " " + esc(sym()) : "";
+  if (tx.kind === "tenter") return ["Enter", tamount, "Solana " + onSolana("tx", tx.solana, short(tx.solana, 6)) + " → " + esc(short(tx.to, 6))];
+  if (tx.kind === "tpay") return ["Pay", tamount, esc(short(tx.from, 6)) + " → " + esc(short(tx.to, 6))];
+  if (tx.kind === "texit") return ["Exit", tamount, esc(short(tx.from, 6)) + " → Solana " + onSolana("account", tx.solanaTo, short(tx.solanaTo, 6))];
   return ["Receipt", "", "exit " + esc(short(tx.exit, 6)) + " paid on Solana " + onSolana("tx", tx.solana, short(tx.solana, 6))];
 }
 function paintLayer() {
@@ -505,6 +544,17 @@ function paintLayer() {
   $("#ly-anchor-s").innerHTML = i.anchor ? "Its hash is in " + onSolana("tx", i.anchor.signature, short(i.anchor.signature, 6)) + ", " + ago(i.anchor.time) + "." : "A block's hash goes on Solana after it is sealed.";
   $("#ly-live").textContent = "Checked in this tab up to #" + layer.head.height;
   if (state.keys) $("#tx-bal").textContent = T.lamportsToSol(layerBalance()) + " SOL at your address"; else $("#tx-bal").textContent = "No fee, no minimum";
+  const t = i.token;
+  if (t) {
+    $("#tx-bal-sol").textContent = state.keys ? T.lamportsToSol(layerBalance()) + " at your address" : "No fee, no minimum";
+    $("#tx-bal-token").textContent = state.keys ? units(layerTokens()) + " at your address" : "No fee, no minimum";
+    $("#tk-inside").textContent = units(t.inside) + " " + sym();
+    $("#tk-addr").textContent = "On " + t.addresses + " one-time address" + (t.addresses === 1 ? "" : "es") + "." + (t.leaving.count ? " " + units(t.leaving.amount) + " on its way out." : "");
+    $("#tk-held").textContent = t.heldOnSolana === undefined ? "Not readable now" : units(t.heldOnSolana) + " " + sym();
+    $("#tk-vault").innerHTML = simulated() ? "Local test: Solana is simulated on this machine." : "In the vault's token account, " + link(scan("account", t.vaultAccount), esc(short(t.vaultAccount, 6))) + ".";
+    $("#tk-min").textContent = units(t.minExit) + " " + sym();
+    const a = $("#tk-mint"); a.textContent = t.mint; a.href = scan("token", t.mint);
+  }
   paintQuantum();
   if (layer.head.height === paintedHead) return;
   const box = $("#ly-blocks"), open = new Set($$("details[open]", box).map((d) => d.dataset.h));
@@ -522,6 +572,20 @@ async function payInLayer(form, msg) {
   if (!state.keys || state.keys.s === undefined) throw new Error("Open your private address first, in the Receive tab: the layer pays from it.");
   say(msg, "Reading the layer…");
   await refreshLayer();
+  if (form.asset === "token") {
+    if (layerTokens() < form.lamports) throw new Error("Your address holds " + units(layerTokens()) + " " + sym() + " in the layer. Move more in from the Enter tab.");
+    let left = form.lamports, parts = 0, last;
+    for (const m of layer.mine.filter((x) => x.tokens > 0n).sort((a, b) => (a.tokens < b.tokens ? 1 : -1))) {
+      if (left <= 0n) break;
+      const part = m.tokens < left ? m.tokens : left;
+      const pay = await Z.preparePayment(form.to, form.note);
+      last = await layerSubmit(L.signTokenPay({ scalar: Z.oneTimeScalar(state.keys.s, m.tweak), to: pay.oneTimeAddress, amount: part, nonce: m.nonce, hint: pay.memo, chain: layer.chain }));
+      left -= part; parts++;
+    }
+    await refreshLayer();
+    say(msg, "Paid. " + units(form.lamports) + " " + esc(sym()) + " moved inside the layer, sealed in block #" + last.height + (parts > 1 ? ", in " + parts + " parts" : "") + ". No fee. Only the recipient can tell it is theirs.", "ok");
+    return;
+  }
   if (layerBalance() < form.lamports) throw new Error("Your address holds " + T.lamportsToSol(layerBalance()) + " SOL in the layer. Move more in from the Enter tab, or pay from your Solana wallet.");
   let left = form.lamports, parts = 0, last;
   for (const m of layer.mine.filter((x) => x.balance > 0n).sort((a, b) => (a.balance < b.balance ? 1 : -1))) {
@@ -534,12 +598,21 @@ async function payInLayer(form, msg) {
   await refreshLayer();
   say(msg, "Paid. " + T.lamportsToSol(form.lamports) + " SOL moved inside the layer, sealed in block #" + last.height + (parts > 1 ? ", in " + parts + " parts" : "") + ". No fee. Only the recipient can tell it is theirs.", "ok");
 }
+// What a token account holds, read from the account itself on Solana: the amount is the 8 bytes after the mint and the owner.
+async function tokenHeld(account) {
+  const a = (await rpc("getMultipleAccounts", [[account], { commitment: "confirmed", encoding: "base64" }])).value[0];
+  if (!a) return 0n;
+  const raw = Uint8Array.from(atob(a.data[0]), (c) => c.charCodeAt(0));
+  let n = 0n;
+  for (let i = 7; i >= 0; i--) n = (n << 8n) | BigInt(raw[64 + i]);
+  return n;
+}
 async function watchExits(exits, msg, text) {
   if (simulated()) fetch("/api/layer/tick", { method: "POST" }).catch(() => {});
   for (let i = 0; i < 45 && exits.some((x) => !x.receipt); i++) {
     await wait(i < 4 ? 1500 : 6000);
     await refreshLayer().catch(() => {});
-    for (const b of layer.blocks) for (const tx of b.entries) if (tx.kind === "receipt") { const x = exits.find((e) => e.id === tx.exit); if (x) x.receipt = tx.solana; }
+    for (const b of layer.blocks) for (const tx of b.entries) if (tx.kind === "receipt" || tx.kind === "treceipt") { const x = exits.find((e) => e.id === tx.exit); if (x) x.receipt = tx.solana; }
   }
   if (exits.every((x) => x.receipt)) say(msg, text + " Paid on Solana: " + exits.map((x) => onSolana("tx", x.receipt, short(x.receipt, 8))).join(", ") + ".", "ok");
 }
@@ -547,31 +620,46 @@ $("#en-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const msg = $("#en-msg"), btn = $("#en-send");
   let lamports;
+  const asToken = enterAsset() === "token", t = tok();
   try {
-    lamports = T.solToLamports($("#en-amount").value);
-    if (lamports < L.MIN_EXIT) throw new Error("Enter at least 0.001 SOL, the least that can exit again.");
-    if (lamports > 5n * T.LAMPORTS) throw new Error("Keep it small for now: 5 SOL at most per entry.");
+    if (asToken) {
+      lamports = T.textToUnits($("#en-amount").value, t.decimals);
+      if (lamports < BigInt(t.minExit)) throw new Error("Enter at least " + units(t.minExit) + " " + sym() + ", the least that can exit again.");
+    } else {
+      lamports = T.solToLamports($("#en-amount").value);
+      if (lamports < L.MIN_EXIT) throw new Error("Enter at least 0.001 SOL, the least that can exit again.");
+      if (lamports > 5n * T.LAMPORTS) throw new Error("Keep it small for now: 5 SOL at most per entry.");
+    }
     fieldError("en-amount", "");
   } catch (err) { fieldError("en-amount", err.message); $("#en-amount").focus(); return; }
   const note = $("#en-note").value;
   if (!fieldError("en-note", te.encode(note).length > Z.NOTE_MAX ? "The note is too long. Keep it under 95 bytes." : "")) return;
-  if (!state.keys) { say(msg, "Open your private address first, in the Receive tab: the SOL is credited to it."); return; }
+  if (!state.keys) { say(msg, "Open your private address first, in the Receive tab: " + (asToken ? "the tokens are" : "the SOL is") + " credited to it."); return; }
+  const shown = asToken ? units(lamports) + " " + sym() : T.lamportsToSol(lamports) + " SOL";
   btn.disabled = true;
   try {
     await layerInfo();
     const pay = await Z.preparePayment(state.keys.address, note);
     if (simulated()) {
-      const r = await fetch("/api/layer/dev/enter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: pay.oneTimeAddress, lamports: lamports.toString(), hint: pay.memo }) });
+      const r = await fetch("/api/layer/dev/enter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: pay.oneTimeAddress, [asToken ? "amount" : "lamports"]: lamports.toString(), hint: pay.memo }) });
       if (!r.ok) throw new Error((await r.json().catch(() => null))?.error?.message || "The entry was refused.");
     } else {
       const account = await connect();
       if (!account) { say(msg, "Connect a wallet to enter. Nothing was sent."); return; }
       say(msg, "Preparing the transfer…");
       const blockhash = (await rpc("getLatestBlockhash", [{ commitment: "confirmed" }])).value.blockhash;
-      const unsigned = T.wire(T.message(account.address, [T.transferIx(account.address, layer.info.vault, lamports), T.memoIx(L.enterMemo(pay.oneTimeAddress, pay.memo))], blockhash));
+      // SOL goes to the vault; the token goes from the wallet's own token account to the vault's, and the token program checks the mint.
+      const move = asToken
+        ? T.tokenTransferIx({ from: T.tokenAccount(account.address, t.mint), mint: t.mint, to: t.vaultAccount, authority: account.address, amount: lamports, decimals: t.decimals })
+        : T.transferIx(account.address, layer.info.vault, lamports);
+      const unsigned = T.wire(T.message(account.address, [move, T.memoIx(asToken ? L.tokenEnterMemo(pay.oneTimeAddress, pay.memo) : L.enterMemo(pay.oneTimeAddress, pay.memo))], blockhash));
       const sim = (await rpc("simulateTransaction", [T.toBase64(unsigned), { encoding: "base64", sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed" }])).value;
-      if (sim.err) throw new Error(/Insufficient|0x1/.test(JSON.stringify(sim.err) + (sim.logs || []).join(" ")) ? "insufficient" : "Solana would refuse this transfer: " + JSON.stringify(sim.err));
-      say(msg, "Approve the transfer of " + T.lamportsToSol(lamports) + " SOL to the vault in your wallet…");
+      if (sim.err) {
+        const why = JSON.stringify(sim.err) + (sim.logs || []).join(" ");
+        if (asToken) throw new Error(/insufficient funds|0x1\b/i.test(why) ? "Your wallet holds less " + sym() + " than that." : /InvalidAccountData|AccountNotFound|could not find|0x11|not initialized/i.test(why) ? "This wallet holds no " + sym() + " on Solana, or the vault's token account is not open yet." : "Solana would refuse this transfer: " + JSON.stringify(sim.err));
+        throw new Error(/Insufficient|0x1/.test(why) ? "insufficient" : "Solana would refuse this transfer: " + JSON.stringify(sim.err));
+      }
+      say(msg, "Approve the transfer of " + esc(shown) + " to the vault in your wallet…");
       const f = state.wallet.features;
       if (!f["solana:signTransaction"]) throw new Error("This wallet cannot sign a transaction. Try another wallet.");
       const out = await f["solana:signTransaction"].signTransaction({ account, transaction: unsigned, chain: "solana:mainnet" });
@@ -584,12 +672,12 @@ $("#en-form").addEventListener("submit", async (e) => {
       const mine = layer.mine.find((m) => m.oneTimeAddress === pay.oneTimeAddress);
       if (mine) block = mine.height; else await wait(simulated() ? 600 : 5000);
     }
-    if (block) { say(msg, "You are in. " + T.lamportsToSol(lamports) + " SOL is at your address in the layer, sealed in block #" + block + ". Pay from the Pay tab; it costs nothing.", "ok"); $("#en-form").reset(); }
+    if (block) { say(msg, "You are in. " + esc(shown) + " is at your address in the layer, sealed in block #" + block + ". Pay from the Pay tab; it costs nothing.", "ok"); $("#en-form").reset(); paintHints(); }
     else say(msg, "The transfer was sent, but the layer has not credited it yet. Look again in a few minutes from the Collect tab.");
   } catch (err) { say(msg, esc(explain(err)), "bad"); }
   finally { btn.disabled = false; }
 });
-for (const r of $$('input[name="tx-from"]')) r.addEventListener("change", paintHints);
+for (const r of $$('input[name="tx-from"], input[name="tx-asset"], input[name="en-asset"]')) r.addEventListener("change", paintHints);
 $("#ck-replay").addEventListener("click", async (e) => {
   const b = e.currentTarget, log = logger($("#ck-replay-log"));
   b.disabled = true;
@@ -613,10 +701,20 @@ $("#ck-replay").addEventListener("click", async (e) => {
     for (const a of st.quantum.values()) sum += a.balance;
     for (const x of st.exits.values()) leaving += x.lamports;
     log(sum === st.inside, "The balances add up to " + T.lamportsToSol(st.inside) + " SOL inside");
+    let tsum = 0n, tleaving = 0n;
+    for (const v of st.token.accounts.values()) tsum += v;
+    for (const x of st.token.exits.values()) tleaving += x.amount;
+    if (info.token) log(tsum === st.token.inside && (!st.token.mint || st.token.mint === info.token.mint), "The token balances add up to " + units(st.token.inside) + " " + esc(sym()) + " inside");
     if (simulated()) log(true, "<small>Local test: Solana is simulated on this machine, so the vault and the anchors are not checked on mainnet.</small>");
     else {
       const held = BigInt((await rpc("getBalance", [info.vault, { commitment: "confirmed" }])).value);
       log(held >= st.inside + leaving, "The vault on Solana holds " + T.lamportsToSol(held) + " SOL for " + T.lamportsToSol(st.inside + leaving) + " SOL owed <small>" + link(scan("account", info.vault), short(info.vault, 6)) + "</small>");
+      if (info.token) {
+        const got = await tokenHeld(info.token.vaultAccount).catch(() => null);
+        if (got !== null) log(got >= st.token.inside + tleaving, "The vault's token account holds " + units(got) + " " + esc(sym()) + " for " + units(st.token.inside + tleaving) + " owed <small>" + link(scan("account", info.token.vaultAccount), short(info.token.vaultAccount, 6)) + "</small>");
+        else if (st.token.inside + tleaving === 0n) log(true, "No " + esc(sym()) + " has entered yet, and none is owed");
+        else log(false, "The vault's token account could not be read");
+      }
       if (info.anchor) { const at = all[info.anchor.height - 1]; log(!!at && at.hash === info.anchor.hash, "Block #" + info.anchor.height + " is the one written on Solana <small>" + link(scan("tx", info.anchor.signature), short(info.anchor.signature, 6)) + "</small>"); }
     }
   } catch (err) { log(false, esc(err.message || String(err))); }

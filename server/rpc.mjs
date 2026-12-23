@@ -8,11 +8,13 @@ import { base58 } from "@scure/base";
 
 export const RPC_VERSION = "1.0.0";
 export const MAX_BATCH = 10;
-const ERR = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, refused: -32000, block: -32001, transaction: -32003, anchor: -32004, slow: -32005 };
+const ERR = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, refused: -32000, block: -32001, transaction: -32003, anchor: -32004, slow: -32005, token: -32006 };
 class RpcError extends Error {
   constructor(code, message, data) { super(message); this.rpc = code; if (data) this.data = data; }
 }
 const sol = (lamports) => { const n = BigInt(lamports), whole = n / 1_000_000_000n, rest = (n % 1_000_000_000n).toString().padStart(9, "0").replace(/0+$/, ""); return whole + (rest ? "." + rest : ""); };
+
+const units = (n, decimals) => { const x = BigInt(n), one = 10n ** BigInt(decimals), frac = (x % one).toString().padStart(decimals, "0").replace(/0+$/, ""); return (x / one).toString() + (frac ? "." + frac : ""); };
 
 // What each method takes and gives. This list is what zcc_methods returns and what the docs are written from.
 export const METHODS = [
@@ -22,16 +24,17 @@ export const METHODS = [
   { name: "zcc_getHead", params: [], about: "Height, hash and time of the latest sealed block." },
   { name: "zcc_getBlock", params: ["height | \"latest\""], about: "One block with its entries." },
   { name: "zcc_getBlocks", params: ["from", "limit (50 at most)"], about: "Blocks from a height, oldest first. Enough to replay the layer." },
-  { name: "zcc_getBalance", params: ["address"], about: "What a one-time address or a post-quantum address (zcq1…) holds inside the layer, and its counter." },
+  { name: "zcc_getBalance", params: ["address"], about: "What a one-time address or a post-quantum address (zcq1…) holds inside the layer, in SOL and in the layer's token, and its counter." },
   { name: "zcc_getNonce", params: ["address"], about: "The counter an address must sign its next entry with." },
   { name: "zcc_getVault", params: [], about: "The vault on Solana: its address, what it holds, what the layer owes, and whether one covers the other." },
   { name: "zcc_getExits", params: [], about: "Exits sealed in a block and not paid on Solana yet." },
   { name: "zcc_getAnchor", params: [], about: "The latest block whose hash is written on Solana, with the Solana transaction that carries it." },
+  { name: "zcc_getToken", params: [], about: "The layer's token: its mint, how much is inside, what the vault's token account holds on Solana, and whether one covers the other." },
   { name: "zcc_getQuantum", params: [], about: "Post-quantum addresses: the signature scheme, its sizes, and how much SOL sits behind them." },
   { name: "zcc_estimateExit", params: ["lamports"], about: "What an exit of that size pays on Solana once the network fee is taken." },
   { name: "zcc_readAddress", params: ["text"], about: "Reads a private address (zcc1…), a viewing key (zccview1…) or a post-quantum address (zcq1…)." },
   { name: "zcc_getPayment", params: ["Solana signature"], about: "Reads one Solana transaction and says whether it is a direct payment made with this protocol." },
-  { name: "zcc_sendEntry", params: ["entry"], about: "Takes one signed entry (pay, exit, lock, qpay, qexit) and seals it in a block. The signature is made by the sender, never here." },
+  { name: "zcc_sendEntry", params: ["entry"], about: "Takes one signed entry (pay, exit, lock, tpay, texit, qpay, qexit) and seals it in a block. The signature is made by the sender, never here." },
   { name: "zcc_methods", params: [], about: "This list." },
 ];
 
@@ -45,7 +48,7 @@ export function createRpc({ layer, readAddress, readPayment }) {
     let raw = null;
     try { raw = base58.decode(address); } catch { /* not base58 */ }
     if (!raw || raw.length !== 32) throw new RpcError(ERR.params, "Not an address of the layer. A one-time address is 32 bytes in base58; a post-quantum address starts with zcq1.");
-    return { kind: "one-time", ...(state.accounts.get(address) || { balance: 0n, nonce: 0 }) };
+    return { kind: "one-time", ...(state.accounts.get(address) || { balance: 0n, nonce: 0 }), tokens: state.token.accounts.get(address) || 0n };
   }
   const run = {
     async zcc_methods() { return METHODS; },
@@ -72,7 +75,7 @@ export function createRpc({ layer, readAddress, readPayment }) {
     },
     async zcc_getBalance(params) {
       const [address] = want(params, 1), { state, head } = await layer.ledger(), a = holder(state, address);
-      return { address, kind: a.kind, lamports: a.balance.toString(), sol: sol(a.balance), nonce: a.nonce, atBlock: head.height };
+      return { address, kind: a.kind, lamports: a.balance.toString(), sol: sol(a.balance), ...(layer.token && a.kind === "one-time" ? { token: { symbol: layer.token.symbol, units: a.tokens.toString(), amount: units(a.tokens, layer.token.decimals) } } : {}), nonce: a.nonce, atBlock: head.height };
     },
     async zcc_getNonce(params) { const [address] = want(params, 1); return holder((await layer.ledger()).state, address).nonce; },
     async zcc_getVault() {
@@ -84,6 +87,11 @@ export function createRpc({ layer, readAddress, readPayment }) {
       const s = await layer.status();
       if (!s.anchor) throw new RpcError(ERR.anchor, "No block hash is written on Solana yet.");
       return s.anchor;
+    },
+    async zcc_getToken() {
+      const s = await layer.status();
+      if (!s.token) throw new RpcError(ERR.token, "This layer carries no token.");
+      return { ...s.token, insideAmount: units(s.token.inside, s.token.decimals) + " " + s.token.symbol };
     },
     async zcc_getQuantum() { const s = await layer.status(); return { ...s.quantum, publicKeyBytes: Q.PUBLIC_KEY_BYTES, signatureBytes: Q.SIGNATURE_BYTES, address: "zcq1…" }; },
     async zcc_estimateExit(params) {

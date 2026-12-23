@@ -1,10 +1,14 @@
-// A small writer for Solana legacy transactions: just what a payment and a collection need.
+// A small writer for Solana legacy transactions: just what a payment, a collection and a token transfer need.
 import { base58 } from "@scure/base";
+import { sha256 } from "@noble/hashes/sha2";
+import { ed25519 } from "@noble/curves/ed25519";
 import { REGISTRY, signWithScalar, publicOf, concat } from "./stealth.mjs";
 
 const te = new TextEncoder();
 export const SYSTEM = new Uint8Array(32);
 export const MEMO = base58.decode("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+export const TOKEN = base58.decode("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"); // the SPL Token program
+export const ATA = base58.decode("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"); // the associated token account program
 export const FEE = 5000n; // lamports per signature
 export const RENT_FLOOR = 890880n; // the least a new account may hold
 export const LAMPORTS = 1_000_000_000n;
@@ -36,6 +40,39 @@ export function transferIx(from, to, lamports, extra = []) {
     data: concat(Uint8Array.of(2, 0, 0, 0), u64(lamports)),
   };
 }
+/* ── tokens ── */
+const onCurve = (bytes) => { try { ed25519.ExtendedPoint.fromHex(bytes); return true; } catch { return false; } };
+// The token account a wallet holds a given token in: an address derived from the wallet and the mint, with no key of its own.
+export function tokenAccount(owner, mint) {
+  const seeds = [toKey(owner), TOKEN, toKey(mint)];
+  for (let bump = 255; bump >= 0; bump--) {
+    const at = sha256(concat(...seeds, Uint8Array.of(bump), ATA, te.encode("ProgramDerivedAddress")));
+    if (!onCurve(at)) return at;
+  }
+  throw new Error("No token account can be derived for this wallet.");
+}
+// Opens that account if it does not exist yet; does nothing when it does. The payer covers the rent.
+export function openTokenAccountIx(payer, owner, mint) {
+  const key = (k, signer, writable) => ({ key: toKey(k), signer, writable });
+  return { program: ATA, keys: [key(payer, true, true), key(tokenAccount(owner, mint), false, true), key(owner, false, false), key(mint, false, false), key(SYSTEM, false, false), key(TOKEN, false, false)], data: Uint8Array.of(1) };
+}
+// Moves tokens between two token accounts. Naming the mint and its decimals lets the token program refuse a wrong token.
+export function tokenTransferIx({ from, mint, to, authority, amount, decimals }) {
+  const key = (k, signer, writable) => ({ key: toKey(k), signer, writable });
+  return { program: TOKEN, keys: [key(from, false, true), key(mint, false, false), key(to, false, true), key(authority, true, false)], data: concat(Uint8Array.of(12), u64(amount), Uint8Array.of(decimals)) };
+}
+// "12.5" with 6 decimals is 12500000 units, and back.
+export function textToUnits(text, decimals) {
+  const m = new RegExp("^(\\d{0,15})(?:[.,](\\d{0," + decimals + "}))?$").exec(String(text).trim());
+  if (!m || (!m[1] && !m[2])) throw new Error("Enter an amount, with " + decimals + " decimals at most.");
+  return BigInt(m[1] || "0") * 10n ** BigInt(decimals) + BigInt((m[2] || "").padEnd(decimals, "0") || "0");
+}
+export function unitsToText(n, decimals) {
+  const x = BigInt(n), one = 10n ** BigInt(decimals);
+  const frac = decimals ? (x % one).toString().padStart(decimals, "0").replace(/0+$/, "") : "";
+  return (x / one).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (frac ? "." + frac : "");
+}
+
 export function memoIx(text) {
   return { program: MEMO, keys: [], data: te.encode(text) };
 }

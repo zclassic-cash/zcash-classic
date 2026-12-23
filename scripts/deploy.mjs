@@ -20,7 +20,7 @@ cpSync(join(root, "site"), join(out, "public"), { recursive: true });
 
 // Sources, readable by anyone.
 const src = join(out, "public", "source");
-for (const f of ["core/stealth.mjs", "core/tx.mjs", "core/layer.mjs", "core/quantum.mjs", "server/app.mjs", "server/layer.mjs", "server/rpc.mjs", "server/store-blob.mjs", "server/vercel.mjs", "test/core.test.mjs", "test/layer.test.mjs", "test/api.test.mjs", "test/store.test.mjs", "test/quantum.test.mjs", "test/rpc.test.mjs", "test/fixtures/first-block.json", "scripts/check-mainnet.mjs", "scripts/check-layer-mainnet.mjs", "scripts/check-live.mjs", "scripts/stress-live.mjs"]) { mkdirSync(dirname(join(src, f)), { recursive: true }); writeFileSync(join(src, f + ".txt"), readFileSync(join(root, f))); }
+for (const f of ["core/stealth.mjs", "core/tx.mjs", "core/layer.mjs", "core/quantum.mjs", "server/app.mjs", "server/layer.mjs", "server/rpc.mjs", "server/store-blob.mjs", "server/vercel.mjs", "test/core.test.mjs", "test/layer.test.mjs", "test/api.test.mjs", "test/store.test.mjs", "test/quantum.test.mjs", "test/rpc.test.mjs", "test/token.test.mjs", "test/fixtures/first-block.json", "scripts/check-mainnet.mjs", "scripts/check-layer-mainnet.mjs", "scripts/check-token-mainnet.mjs", "scripts/check-live.mjs", "scripts/stress-live.mjs"]) { mkdirSync(dirname(join(src, f)), { recursive: true }); writeFileSync(join(src, f + ".txt"), readFileSync(join(root, f))); }
 
 {
   // The layer has its own part in llms.txt once an operator is set up for this site.
@@ -32,6 +32,7 @@ for (const f of ["core/stealth.mjs", "core/tx.mjs", "core/layer.mjs", "core/quan
     "Custody: the vault is an ordinary Solana wallet and one operator holds its key, so SOL inside the layer is in that operator's custody.",
     "The operator seals the blocks. It cannot forge a payment or an exit; nothing on Solana forces it to pay an exit. This is not a rollup with proofs.",
     "Every block is public and anyone can replay them all with the published rules (" + site + "/source/core/layer.mjs.txt).", "",
+    ...(links.ca ? ["The token: the layer carries $" + links.ticker + " (" + links.ca + "). It enters by a transfer to the vault's token account, pays between one-time addresses with no fee, and exits to a wallet's token account. Tokens inside are in the operator's custody, like the SOL."] : []),
     "Post-quantum addresses: inside the layer, SOL can sit behind an address (zcq1…) that is the hash of an ML-DSA-65 public key (FIPS 204).",
     "Every entry that moves it carries an ML-DSA signature, checked by the operator and by every replay (" + site + "/source/core/quantum.mjs.txt).",
     "That is all it covers: Solana, the vault and the operator sign with ed25519, the SOL stays in the operator's custody, and a zcq1 address is public.", "",

@@ -14,8 +14,8 @@ const port = Number((process.argv.find((a) => a.startsWith("--port=")) || "").sl
 // ZCC_OPERATOR_KEY (64 hex characters): the real operator, against Solana itself.
 const here = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
 let layer = null;
-if (process.argv.includes("--layer-dev")) layer = createLayer({ store: diskStore(join(here, "layer-dev-" + Date.now())), solana: fakeSolana(), keys: operatorKeys(randomBytes(32)), mode: "dev" });
-else if (process.env.ZCC_OPERATOR_KEY) layer = createLayer({ store: diskStore(join(here, "layer")), solana: solanaNode(process.env.SOLANA_RPC || undefined), keys: operatorKeys(process.env.ZCC_OPERATOR_KEY) });
+if (process.argv.includes("--layer-dev")) layer = createLayer({ store: diskStore(join(here, "layer-dev-" + Date.now())), solana: fakeSolana(), keys: operatorKeys(randomBytes(32)), mode: "dev", token: { mint: links.ca || "So11111111111111111111111111111111111111112", symbol: links.ticker || "TOKEN", decimals: links.decimals ?? 6 } });
+else if (process.env.ZCC_OPERATOR_KEY) layer = createLayer({ store: diskStore(join(here, "layer")), solana: solanaNode(process.env.SOLANA_RPC || undefined), keys: operatorKeys(process.env.ZCC_OPERATOR_KEY), token: links.ca ? { mint: links.ca, symbol: links.ticker, decimals: links.decimals ?? 6 } : null });
 const app = createApp({ rpcUrl: process.env.SOLANA_RPC || undefined, site: "http://localhost:" + port, links, layer, tickSecret: process.env.ZCC_TICK_SECRET || "" });
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
 

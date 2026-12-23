@@ -164,7 +164,7 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
           "/api/layer": { get: { summary: "The layer's head: height, block hash, what is inside, what the vault holds on Solana.", responses: ok("JSON") } },
           "/api/layer/blocks": { get: { summary: "Blocks, oldest first.", parameters: [{ name: "from", in: "query", schema: { type: "integer", minimum: 1 } }, { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 200 } }], responses: ok("JSON") } },
           "/api/layer/rpc": { get: { summary: "What the layer's RPC is, and its methods.", responses: ok("JSON") }, post: { summary: "The layer's RPC: JSON-RPC 2.0, one call or a batch of " + MAX_BATCH + ". Methods: " + METHODS.map((m) => m.name).join(", ") + ". Also served at /rpc.", responses: ok("JSON-RPC answer") } },
-          "/api/layer/entries": { post: { summary: "One signed entry: pay, exit or lock (signed by a one-time key), qpay or qexit (signed with ML-DSA-65 by a post-quantum address).", responses: ok("JSON") } },
+          "/api/layer/entries": { post: { summary: "One signed entry: pay, exit, lock, tpay or texit (signed by a one-time key), qpay or qexit (signed with ML-DSA-65 by a post-quantum address).", responses: ok("JSON") } },
         } : {}),
       },
     };
@@ -201,7 +201,7 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
         return json(200, {
           product: PRODUCT,
           summary: layer
-            ? "A layer 2 on Solana for private payments: a second ledger whose block hashes are written on Solana. It is custodial: one operator seals the blocks and holds the key of the vault. Inside the layer, SOL behind a post-quantum address (zcq1…) moves only with an ML-DSA-65 signature; Solana, the vault and the operator sign with ed25519. Payments made directly on Solana need no operator and no custody."
+            ? "A layer 2 on Solana for private payments: a second ledger whose block hashes are written on Solana. It is custodial: one operator seals the blocks and holds the key of the vault. Inside the layer, SOL behind a post-quantum address (zcq1…) moves only with an ML-DSA-65 signature; Solana, the vault and the operator sign with ed25519." + (layer.token ? " The layer also carries $" + layer.token.symbol + ": it enters from Solana, pays between one-time addresses at no cost, and exits back to Solana." : "") + " Payments made directly on Solana need no operator and no custody."
             : "Private addresses on Solana. One address to publish; each payment lands on a one-time Solana address that only the recipient's key can find and spend.",
           network, registry: REGISTRY_ADDRESS,
           ...(solana ? { solana } : {}),
@@ -210,7 +210,7 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
           // Who holds what, said plainly. A direct payment is held by nobody; the layer's vault is held by its operator.
           custody: {
             directPayments: "none: a payment sits at a Solana address that only the recipient's key can spend",
-            ...(layer ? { layer: "custodial: the vault is an ordinary Solana wallet and one operator holds its key", vault: layer.vault, operators: 1 } : {}),
+            ...(layer ? { layer: "custodial: the vault is an ordinary Solana wallet and one operator holds its key" + (layer.token ? "; it holds the SOL and the $" + layer.token.symbol + " that are inside the layer" : ""), vault: layer.vault, operators: 1 } : {}),
             serverHoldsUserKeys: false, serverHoldsOperatorKey: !!layer,
           },
           smallestPayment: { lamports: String(RENT_FLOOR), sol: sol(RENT_FLOOR), why: "Solana's rent floor for a new account" },
@@ -218,6 +218,12 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
           independent: "Not affiliated with Zcash, Electric Coin Co. or Zclassic.",
           ...(layer ? { layer: { open: true, vault: layer.vault, chain: layer.chain, status: "/api/layer" } } : {}),
           ...(layer ? { rpc: { url: (site || "") + "/rpc", protocol: "JSON-RPC 2.0", key: "none", methods: METHODS.length, serves: "the layer's ledger, not a Solana node" } } : {}),
+          // The token's part in the protocol.
+          ...(layer && layer.token ? { token: {
+            symbol: layer.token.symbol, mint: layer.token.mint, decimals: layer.token.decimals,
+            role: "carried by the layer: it enters from Solana, pays between one-time addresses with no fee, and exits back to Solana",
+            vaultAccount: layer.token.account, custody: "the vault's token account, in the operator's custody like the vault's SOL", status: "/api/layer",
+          } } : {}),
           // What is post-quantum, and what is not.
           ...(layer ? { postQuantum: {
             scheme: Q.SCHEME, standard: Q.STANDARD, publicKeyBytes: Q.PUBLIC_KEY_BYTES, signatureBytes: Q.SIGNATURE_BYTES, address: "zcq1…",
@@ -276,9 +282,9 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
         }
         if (path === "/api/layer/dev/enter") {
           if (layer.mode !== "dev" || !layer.solana.fake) return fail(404, "not-found", "No such route.");
-          if (!body || typeof body.to !== "string" || !/^[1-9]\d{0,12}$/.test(String(body.lamports))) return fail(400, "bad-json", "to and lamports are expected.");
+          if (!body || typeof body.to !== "string" || !/^[1-9]\d{0,15}$/.test(String(body.amount ?? body.lamports))) return fail(400, "bad-json", "to and lamports (or amount, for the token) are expected.");
           let signature;
-          try { signature = layer.solana.enter(layer.vault, body.to, body.lamports, body.hint || ""); } catch (e) { return fail(400, e.code || "bad-entry", e.message); }
+          try { signature = body.amount !== undefined && layer.token ? layer.solana.enterToken(layer.token.account, body.to, body.amount, body.hint || "") : layer.solana.enter(layer.vault, body.to, body.lamports, body.hint || ""); } catch (e) { return fail(400, e.code || "bad-entry", e.message); }
           await layer.tick();
           return json(200, { signature });
         }
