@@ -31,7 +31,7 @@ if (layer?.open) {
   check(layer.solvency?.covered === true && BigInt(layer.solvency.held) >= BigInt(layer.solvency.owed), "the layer says the vault covers what it owes (" + layer.solvency?.held + " held for " + layer.solvency?.owed + " owed)");
   check(h?.layer?.vault === layer.vault, "health names the same vault");
   check(/custodial/.test(h?.custody?.layer || "") && h.custody.serverHoldsOperatorKey === true && /custodial/.test(h.summary) && layer.custody?.kind === "custodial", "health and the layer both say the vault is custodial");
-  { const page = await get("/"); const docs = await get("/docs"); const ll = await get("/llms.txt"); check(/in that operator's custody/.test(page.text) && /operator's custody/.test(docs.text) && /Custody:/.test(ll.text), "the page, the docs and llms.txt say who holds the vault"); }
+  { const page = await get("/"); const docs = await get("/docs"); const ll = await get("/llms.txt"); check(/in that operator's custody/.test(page.text) && /One: the operator's/.test(page.text) && /operator's custody/.test(docs.text) && /Custody:/.test(ll.text), "the page, the docs and llms.txt say who holds the vault"); }
   check(Date.now() - layer.ticked < 240_000, "the operator's clock ran in the last four minutes (" + Math.round((Date.now() - layer.ticked) / 1000) + " s ago)");
   // every block, replayed here with the published rules, must lead to the head the server announces
   const all = []; let head = null;
