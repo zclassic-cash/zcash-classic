@@ -54,6 +54,35 @@ if (layer?.open) {
     const j2 = json(await q2.text());
     check(q2.status === 400 && j2?.error?.code === "not-enough", "a well-signed ML-DSA entry from an empty address is read, then refused for lack of funds (" + q2.status + " " + j2?.error?.code + ")");
     const a1 = await get("/api/address?value=" + me.address); check(json(a1.text)?.kind === "post-quantum address", "/api/address reads a zcq1 address"); }
+  // the layer's RPC: it describes itself, says what the other routes say, hands out blocks that replay, and refuses what it should
+  { const { METHODS } = await import("../server/rpc.mjs");
+    const call = async (bodyOut, path = "/rpc") => { const r = await fetch(site + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(bodyOut) }); return { status: r.status, j: json(await r.text()) }; };
+    const one = async (method, params = []) => (await call({ jsonrpc: "2.0", id: 1, method, params })).j;
+    const about = json((await get("/rpc")).text);
+    check(about?.protocol === "JSON-RPC 2.0" && about.url === site + "/rpc" && /not a Solana node/.test(about.serves) && about.methods?.length === METHODS.length && h?.rpc?.methods === METHODS.length, "the RPC describes itself at /rpc (" + about?.methods?.length + " methods) and health names it");
+    const listed = (await one("zcc_methods"))?.result?.map((m) => m.name) || [];
+    check(JSON.stringify(listed) === JSON.stringify(METHODS.map((m) => m.name)), "zcc_methods lists the published methods");
+    const rl = (await one("zcc_getLayer"))?.result, rh = (await one("zcc_getHead", [], ))?.result;
+    check(rl?.vault === layer.vault && rl.chain === layer.chain && rl.custody === "custodial" && rh?.height >= layer.height, "zcc_getLayer and zcc_getHead say what /api/layer says (block #" + rh?.height + ")");
+    const viaApi = (await call({ jsonrpc: "2.0", id: 9, method: "zcc_blockHeight", params: [] }, "/api/layer/rpc")).j;
+    check(viaApi?.result === rh?.height || viaApi?.result === rh?.height + 1, "the RPC answers on /api/layer/rpc too");
+    const rb = (await one("zcc_getBlocks", [1, 50]))?.result;
+    let rp = null; try { rp = L.replay(rb.blocks, layer.chain); } catch (e) { rp = { error: e.message }; }
+    check(layer.height === 0 || (rb.height > 50 ? !!rp?.head : rp?.head?.hash === rb.hash), "blocks handed out by the RPC replay with the published rules" + (rp?.error ? ": " + rp.error : ""));
+    const first = rb?.blocks?.[0]?.entries?.find((e) => e.to && e.kind === "enter");
+    if (first && rp?.state && rb.height <= 50) { const bal = (await one("zcc_getBalance", [first.to]))?.result; const mine = rp.state.accounts.get(first.to); check(bal?.lamports === (mine ? mine.balance.toString() : "0") && bal.nonce === (mine ? mine.nonce : 0), "zcc_getBalance gives what the replay finds (" + bal?.lamports + " lamports)"); }
+    const rv = (await one("zcc_getVault"))?.result;
+    check(rv?.address === layer.vault && (rv.covered === undefined || rv.covered === true), "zcc_getVault names the vault and says it covers what is owed");
+    const batch = (await call([{ jsonrpc: "2.0", id: 1, method: "zcc_blockHeight" }, { jsonrpc: "2.0", id: 2, method: "getBalance", params: ["x"] }, { jsonrpc: "2.0", id: 3, method: "zcc_getBlock", params: [99999999] }])).j;
+    check(Array.isArray(batch) && typeof batch[0]?.result === "number" && batch[1]?.error?.code === -32601 && batch[2]?.error?.code === -32001, "a batch is answered call by call; a Solana method and a missing block are refused by code");
+    const Qm = await import("../core/quantum.mjs"); const me = Qm.create(), other = Qm.create();
+    const forged = (await one("zcc_sendEntry", [L.signQuantumPay({ keys: { ...other, address: me.address }, to: other.address, lamports: 1000n, nonce: 0, chain: layer.chain })]));
+    const credit = (await one("zcc_sendEntry", [{ kind: "enter", solana: "x", to: "y", lamports: "1000000000" }]));
+    check(forged?.error?.code === -32000 && forged.error.data?.code === "bad-signature" && credit?.error?.data?.code === "bad-entry", "through the RPC too, a forged entry is refused and nobody credits an address by asking");
+    const broken = await fetch(site + "/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: "{not json" });
+    check(broken.status === 400 && json(await broken.text())?.error?.code === -32700, "a body that is not JSON gets a parse error (" + broken.status + ")");
+    const page = await get("/"); const docs = await get("/docs"); const ll = await get("/llms.txt");
+    check(/id="rpc"/.test(page.text) && /not a Solana node/.test(page.text) && METHODS.every((m) => docs.text.includes(m.name)) && /JSON-RPC 2\.0/.test(ll.text), "the page has the RPC section, the docs list every method, llms.txt names the RPC"); }
   const m2 = await fetch(site + "/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "pay", from: "x", to: "y", lamports: "1", nonce: 0, sig: "z" }) });
   check(m2.status === 400, "a forged entry is refused (" + m2.status + ")");
   const m3 = await fetch(site + "/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "enter", solana: "x", to: "y", lamports: "1000000000" }) });

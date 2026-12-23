@@ -75,6 +75,17 @@ The rules are in `core/layer.mjs` (the same file runs in the page and on the ser
   vault with one transaction (memo `zcw:1:<exit id>`), then seals a receipt.
 - Each block hash is written on Solana (memo `zcb:1:<height>:<hash>`).
 
+### RPC
+
+`POST /rpc` (also `/api/layer/rpc`) speaks JSON-RPC 2.0, with no key; `GET /rpc` describes it. The methods are in
+`server/rpc.mjs`: `zcc_getLayer`, `zcc_getBlock`, `zcc_getBlocks`, `zcc_getBalance`, `zcc_getNonce`, `zcc_getVault`,
+`zcc_getExits`, `zcc_getAnchor`, `zcc_getQuantum`, `zcc_sendEntry` and a few more (`zcc_methods` lists them).
+
+    curl -s https://www.zclassic-cash.com/rpc -H 'content-type: application/json' \
+      -d '{"jsonrpc":"2.0","id":1,"method":"zcc_getBalance","params":["<one-time address or zcq1…>"]}'
+
+It answers from the layer's own ledger and takes entries signed by their sender. It is not a Solana node.
+
 ### Post-quantum addresses
 
 Inside the layer, SOL can sit behind an address that only a post-quantum signature can move (`core/quantum.mjs`).

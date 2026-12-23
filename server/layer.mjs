@@ -313,5 +313,10 @@ export function createLayer({ store, solana, keys, mode = "open", now = () => Da
     while (list.length < limit && tail.has(from + list.length)) list.push(tail.get(from + list.length));
     return { height: head.height, hash: head.hash, blocks: list };
   }
-  return { chain, vault, mode, submit, tick, status, blocks, solana };
+  // The ledger as it stands: the head and every balance. Read-only, for the RPC.
+  async function ledger() {
+    const { head } = await load();
+    return { head, state: L.importState(head.state) };
+  }
+  return { chain, vault, mode, submit, tick, status, blocks, ledger, solana };
 }

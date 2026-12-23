@@ -28,7 +28,7 @@
     <a class="brand" href="#top"><img src="assets/logo.png" alt="" width="180" height="120">Zcash Classic</a>
     <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
     <div class="links" id="links">
-      <a href="#address">Address</a><a class="l2" href="#layer">Layer</a><a class="l2" href="#quantum">Quantum</a><a href="#keys">Keys</a><a href="#mechanism">Mechanism</a><a href="docs.html">Docs</a>
+      <a href="#address">Address</a><a class="l2" href="#layer">Layer</a><a class="l2" href="#quantum">Quantum</a><a class="l2" href="#rpc">RPC</a><a href="#keys">Keys</a><a href="#mechanism">Mechanism</a><a href="docs.html">Docs</a>
     </div>
     <div class="soc">
       <button class="ca" type="button" hidden aria-label="Copy the token address"><b>CA</b><span></span></button>
@@ -208,6 +208,28 @@
   <div class="row"><button class="btn b1" type="button" data-go="quantum">Open a post-quantum address</button></div>
 </section>
 
+<!-- ─────────────── rpc ─────────────── -->
+<section class="sec l2" id="rpc">
+  <div class="head"><p class="eyebrow">RPC</p><h2>One endpoint to read the layer and write to it.</h2>
+  <p>JSON-RPC 2.0, with no key and no account. It answers from the layer's own ledger, the same blocks your browser replays, and it takes entries you signed yourself. It is not a Solana node.</p></div>
+  <div class="rpc">
+    <div class="rpc-l">
+      <p class="lab">Endpoint</p>
+      <div class="field mono-box"><code id="rpc-url"></code><button class="btn b2 sm" type="button" data-copy="rpc-url">Copy</button></div>
+      <p class="lab" id="rpc-m-lab">Try a method</p>
+      <div class="rpc-m" id="rpc-m" role="group" aria-labelledby="rpc-m-lab"></div>
+      <p class="hint" id="rpc-about"></p>
+    </div>
+    <div class="rpc-r">
+      <div class="rpc-bar"><span class="lab">Request</span><button class="btn b2 sm" type="button" data-copy="rpc-req">Copy</button></div>
+      <pre id="rpc-req"></pre>
+      <div class="rpc-bar"><span class="lab">Answer</span><span class="hint" id="rpc-status" role="status"></span></div>
+      <pre id="rpc-res" tabindex="0" aria-label="The answer"></pre>
+    </div>
+  </div>
+  <p class="fine"><span id="rpc-count"></span> Ten calls can travel in one request. The full list, with parameters and error codes, is in <a href="docs.html#rpc">the docs</a>.</p>
+</section>
+
 <!-- ─────────────── keys ─────────────── -->
 <section class="sec" id="keys">
   <div class="head"><p class="eyebrow">Keys</p><h2>Two keys. One you can hand out.</h2>
@@ -307,6 +329,7 @@
     <details class="l2"><summary>What does it cost?</summary><p>Inside the layer, nothing. Entering costs the Solana network fee, 0.000005 SOL. Exiting costs the same, taken from what you receive, and must be at least 0.001 SOL. The protocol takes 0%.</p></details>
     <details class="l2"><summary>Is it more private inside the layer?</summary><p>It hides the same thing: who is behind a one-time address. What changes is the cost. A payment inside the layer is free, has no minimum and never touches Solana.</p></details>
     <details class="l2"><summary>What is post-quantum here?</summary><p>One thing: SOL behind a <code>zcq1</code> address inside the layer moves only with an ML-DSA-65 signature (FIPS 204), which a quantum computer is not expected to break. Solana itself, the vault and the operator still sign with ed25519, so this protects who can sign inside the layer, not the SOL the vault holds on Solana. That SOL is still in the operator's custody. It does not make anything private.</p></details>
+    <details class="l2"><summary>Can I build on it?</summary><p>Yes. The layer has an RPC at <code>/rpc</code>: JSON-RPC 2.0, no key. It reads blocks, balances, the vault and exits, and it takes entries you signed. It serves the layer's ledger; for Solana itself, use a Solana node.</p></details>
     <details class="l2"><summary>What if the operator stops?</summary><p>Nothing moves in the layer until it is back, and exits wait. Payments made directly on Solana do not depend on it.</p></details>
     <details><summary>Can I receive tokens?</summary><p>SOL only. A one-time address pays its own fee when you collect, and it can only do that with SOL.</p></details>
     <details><summary>What if I lose my wallet?</summary><p>Your private address is rebuilt from your wallet's signature. Without the wallet there is no way to rebuild it, and this site cannot help.</p></details>

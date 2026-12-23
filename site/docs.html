@@ -86,6 +86,42 @@ address zcq1… = bech32m(SHA-256("zcash-classic/quantum/address/v1" ‖ pk))</p
 <li>A <code>zcq1</code> address is fixed and public. It does not hide who is paid; use a <code>zcc1</code> address for that.</li>
 <li>The page keeps the recovery code in the tab's memory only. Save it before moving anything.</li>
 </ul>
+<h2 id="rpc">The layer's RPC</h2>
+<p>One route, <code>POST /rpc</code> (also <code>/api/layer/rpc</code>), speaks JSON-RPC 2.0. No key, no account. <code>GET /rpc</code> describes it. It answers from the layer's own ledger, the blocks the operator sealed and anyone can replay, and it takes entries signed by their sender. It is not a Solana node: it knows nothing of Solana accounts, and Solana's own methods are refused as unknown.</p>
+<pre>curl -s https://www.zclassic-cash.com/rpc \
+  -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"zcc_getLayer","params":[]}'</pre>
+<table>
+<tr><th>Method</th><th>Parameters</th><th>What it gives</th></tr>
+<tr><td><code>zcc_getLayer</code></td><td>none</td><td>The layer in one answer: its name on Solana, the vault, the head block, what is inside, who holds the vault.</td></tr>
+<tr><td><code>zcc_chainId</code></td><td>none</td><td>The layer's name: a hash of the vault address. Every entry is signed for it.</td></tr>
+<tr><td><code>zcc_blockHeight</code></td><td>none</td><td>The height of the latest sealed block.</td></tr>
+<tr><td><code>zcc_getHead</code></td><td>none</td><td>Height, hash and time of the latest sealed block.</td></tr>
+<tr><td><code>zcc_getBlock</code></td><td><code>height | &quot;latest&quot;</code></td><td>One block with its entries.</td></tr>
+<tr><td><code>zcc_getBlocks</code></td><td><code>from</code>, <code>limit (50 at most)</code></td><td>Blocks from a height, oldest first. Enough to replay the layer.</td></tr>
+<tr><td><code>zcc_getBalance</code></td><td><code>address</code></td><td>What a one-time address or a post-quantum address (zcq1…) holds inside the layer, and its counter.</td></tr>
+<tr><td><code>zcc_getNonce</code></td><td><code>address</code></td><td>The counter an address must sign its next entry with.</td></tr>
+<tr><td><code>zcc_getVault</code></td><td>none</td><td>The vault on Solana: its address, what it holds, what the layer owes, and whether one covers the other.</td></tr>
+<tr><td><code>zcc_getExits</code></td><td>none</td><td>Exits sealed in a block and not paid on Solana yet.</td></tr>
+<tr><td><code>zcc_getAnchor</code></td><td>none</td><td>The latest block whose hash is written on Solana, with the Solana transaction that carries it.</td></tr>
+<tr><td><code>zcc_getQuantum</code></td><td>none</td><td>Post-quantum addresses: the signature scheme, its sizes, and how much SOL sits behind them.</td></tr>
+<tr><td><code>zcc_estimateExit</code></td><td><code>lamports</code></td><td>What an exit of that size pays on Solana once the network fee is taken.</td></tr>
+<tr><td><code>zcc_readAddress</code></td><td><code>text</code></td><td>Reads a private address (zcc1…), a viewing key (zccview1…) or a post-quantum address (zcq1…).</td></tr>
+<tr><td><code>zcc_getPayment</code></td><td><code>Solana signature</code></td><td>Reads one Solana transaction and says whether it is a direct payment made with this protocol.</td></tr>
+<tr><td><code>zcc_sendEntry</code></td><td><code>entry</code></td><td>Takes one signed entry (pay, exit, lock, qpay, qexit) and seals it in a block. The signature is made by the sender, never here.</td></tr>
+<tr><td><code>zcc_methods</code></td><td>none</td><td>This list.</td></tr>
+</table>
+<p>A request may be one call or a list of ten at most. One caller may send 120 reads and 60 entries per minute. Errors use the JSON-RPC codes, plus a few of the layer's own:</p>
+<table>
+<tr><th>Code</th><th>Meaning</th></tr>
+<tr><td><code>-32700</code>, <code>-32600</code></td><td>The body is not JSON, or not a JSON-RPC call.</td></tr>
+<tr><td><code>-32601</code>, <code>-32602</code></td><td>Unknown method, or parameters it cannot use.</td></tr>
+<tr><td><code>-32000</code></td><td>The layer's rules refused the entry. <code>error.data.code</code> says why: <code>bad-signature</code>, <code>bad-nonce</code>, <code>not-enough</code>, <code>too-small</code>…</td></tr>
+<tr><td><code>-32001</code></td><td>No block at that height.</td></tr>
+<tr><td><code>-32003</code></td><td>Solana does not know that transaction.</td></tr>
+<tr><td><code>-32004</code></td><td>No block hash is written on Solana yet.</td></tr>
+<tr><td><code>-32005</code></td><td>Too many requests (HTTP 429).</td></tr>
+</table>
 <h2>What the layer asks you to trust</h2>
 <ul>
 <li>One operator seals the blocks. It cannot forge a <code>pay</code> or an <code>exit</code>, but it can refuse to seal yours, or stop.</li>

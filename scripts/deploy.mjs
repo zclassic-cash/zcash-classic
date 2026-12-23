@@ -20,7 +20,7 @@ cpSync(join(root, "site"), join(out, "public"), { recursive: true });
 
 // Sources, readable by anyone.
 const src = join(out, "public", "source");
-for (const f of ["core/stealth.mjs", "core/tx.mjs", "core/layer.mjs", "core/quantum.mjs", "server/app.mjs", "server/layer.mjs", "server/store-blob.mjs", "server/vercel.mjs", "test/core.test.mjs", "test/layer.test.mjs", "test/api.test.mjs", "test/store.test.mjs", "test/quantum.test.mjs", "test/fixtures/first-block.json", "scripts/check-mainnet.mjs", "scripts/check-layer-mainnet.mjs", "scripts/check-live.mjs", "scripts/stress-live.mjs"]) { mkdirSync(dirname(join(src, f)), { recursive: true }); writeFileSync(join(src, f + ".txt"), readFileSync(join(root, f))); }
+for (const f of ["core/stealth.mjs", "core/tx.mjs", "core/layer.mjs", "core/quantum.mjs", "server/app.mjs", "server/layer.mjs", "server/rpc.mjs", "server/store-blob.mjs", "server/vercel.mjs", "test/core.test.mjs", "test/layer.test.mjs", "test/api.test.mjs", "test/store.test.mjs", "test/quantum.test.mjs", "test/rpc.test.mjs", "test/fixtures/first-block.json", "scripts/check-mainnet.mjs", "scripts/check-layer-mainnet.mjs", "scripts/check-live.mjs", "scripts/stress-live.mjs"]) { mkdirSync(dirname(join(src, f)), { recursive: true }); writeFileSync(join(src, f + ".txt"), readFileSync(join(root, f))); }
 
 {
   // The layer has its own part in llms.txt once an operator is set up for this site.
@@ -35,6 +35,8 @@ for (const f of ["core/stealth.mjs", "core/tx.mjs", "core/layer.mjs", "core/quan
     "Post-quantum addresses: inside the layer, SOL can sit behind an address (zcq1…) that is the hash of an ML-DSA-65 public key (FIPS 204).",
     "Every entry that moves it carries an ML-DSA signature, checked by the operator and by every replay (" + site + "/source/core/quantum.mjs.txt).",
     "That is all it covers: Solana, the vault and the operator sign with ed25519, the SOL stays in the operator's custody, and a zcq1 address is public.", "",
+    "RPC: " + site + "/rpc speaks JSON-RPC 2.0 with no key (GET describes it; method zcc_methods lists the methods).",
+    "It reads blocks, balances, the vault, exits and the last block written on Solana, and takes entries signed by their sender. It serves the layer's ledger and is not a Solana node.", "",
     "GET  " + site + "/api/layer                       head, vault, what is inside, what the vault holds, last block hash written on Solana",
     "GET  " + site + "/api/layer/blocks?from=&limit=   blocks with their entries",
     "POST " + site + "/api/layer/entries               one signed pay or exit entry", "",
@@ -59,7 +61,7 @@ await build({ entryPoints: [join(root, "server", ".vercel-entry.mjs")], bundle: 
 rmSync(join(root, "server", ".vercel-entry.mjs"));
 // The operator's clock: once a minute, and only when an operator has been set up for this site (data/operator.json holds its two public addresses).
 const operator = existsSync(join(root, "data", "operator.json")) ? JSON.parse(readFileSync(join(root, "data", "operator.json"), "utf8")) : null;
-writeFileSync(join(out, "vercel.json"), JSON.stringify({ ...(operator ? { crons: [{ path: "/api/layer/tick", schedule: "* * * * *" }] } : {}), functions: { "api/index.mjs": { maxDuration: 60 } }, cleanUrls: true, rewrites: [{ source: "/api/:path*", destination: "/api/index?__path=:path*" }], headers: [{ source: "/assets/(.*)", headers: [{ key: "cache-control", value: "public, max-age=31536000, immutable" }] }, { source: "/(.*)", headers: [{ key: "x-content-type-options", value: "nosniff" }, { key: "referrer-policy", value: "strict-origin-when-cross-origin" }] }] }, null, 2) + "\n");
+writeFileSync(join(out, "vercel.json"), JSON.stringify({ ...(operator ? { crons: [{ path: "/api/layer/tick", schedule: "* * * * *" }] } : {}), functions: { "api/index.mjs": { maxDuration: 60 } }, cleanUrls: true, rewrites: [{ source: "/rpc", destination: "/api/index?__path=layer/rpc" }, { source: "/api/:path*", destination: "/api/index?__path=:path*" }], headers: [{ source: "/assets/(.*)", headers: [{ key: "cache-control", value: "public, max-age=31536000, immutable" }] }, { source: "/(.*)", headers: [{ key: "x-content-type-options", value: "nosniff" }, { key: "referrer-policy", value: "strict-origin-when-cross-origin" }] }] }, null, 2) + "\n");
 writeFileSync(join(out, "package.json"), JSON.stringify({ name: "zcash-classic", private: true, type: "module" }, null, 2) + "\n");
 
 // Refuse to ship a file that names something it must not.

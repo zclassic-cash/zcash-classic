@@ -9,6 +9,7 @@
 import { REGISTRY_ADDRESS, MEMO_PREFIX, NOTE_MAX, HRP, VIEW_HRP, VERSION, memosIn, decodeAddress, decodeViewKey, base58 } from "../core/stealth.mjs";
 import { RENT_FLOOR, FEE } from "../core/tx.mjs";
 import * as Q from "../core/quantum.mjs";
+import { createRpc, METHODS, MAX_BATCH, RPC_VERSION } from "./rpc.mjs";
 
 export const PRODUCT = "Zcash Classic";
 export const NODES = ["https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"];
@@ -16,10 +17,10 @@ const ALLOWED = ["getLatestBlockhash", "getBalance", "getMultipleAccounts", "get
 const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 const SYSTEM_PROGRAM = "11111111111111111111111111111111";
 const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
-const LIMITS = { rpc: 90, send: 20, feed: 40, payment: 30, address: 120, blocks: 120, entries: 60 };
+const LIMITS = { rpc: 90, send: 20, feed: 40, payment: 30, address: 120, blocks: 120, entries: 60, lrpc: 120 };
 const ROUTES = {
   "/api/health": ["GET"], "/api/feed": ["GET"], "/api/payment": ["GET"], "/api/address": ["GET"], "/api/openapi.json": ["GET"], "/api/rpc": ["POST"],
-  "/api/layer": ["GET"], "/api/layer/blocks": ["GET"], "/api/layer/entries": ["POST"], "/api/layer/tick": ["GET", "POST"], "/api/layer/dev/enter": ["POST"],
+  "/api/layer": ["GET"], "/api/layer/blocks": ["GET"], "/api/layer/entries": ["POST"], "/api/layer/rpc": ["GET", "POST"], "/api/layer/tick": ["GET", "POST"], "/api/layer/dev/enter": ["POST"],
 };
 const OPEN = { "access-control-allow-origin": "*" };
 const json = (status, body, extra = {}) => ({ status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra }, body: JSON.stringify(body) });
@@ -161,14 +162,30 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
         ...(layer ? {
           "/api/layer": { get: { summary: "The layer's head: height, block hash, what is inside, what the vault holds on Solana.", responses: ok("JSON") } },
           "/api/layer/blocks": { get: { summary: "Blocks, oldest first.", parameters: [{ name: "from", in: "query", schema: { type: "integer", minimum: 1 } }, { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 200 } }], responses: ok("JSON") } },
+          "/api/layer/rpc": { get: { summary: "What the layer's RPC is, and its methods.", responses: ok("JSON") }, post: { summary: "The layer's RPC: JSON-RPC 2.0, one call or a batch of " + MAX_BATCH + ". Methods: " + METHODS.map((m) => m.name).join(", ") + ". Also served at /rpc.", responses: ok("JSON-RPC answer") } },
           "/api/layer/entries": { post: { summary: "One signed entry: pay, exit or lock (signed by a one-time key), qpay or qexit (signed with ML-DSA-65 by a post-quantum address).", responses: ok("JSON") } },
         } : {}),
       },
     };
   }
 
+  // The layer's RPC shares the readers of the other routes, so both always say the same thing.
+  const rpc = layer ? createRpc({
+    layer,
+    readAddress: (text) => { const r = address(text), j = JSON.parse(r.body); if (r.status !== 200) throw Object.assign(new Error(j.error.message), { rpc: -32602 }); return j; },
+    readPayment: (signature) => payment(signature),
+  }) : null;
+  const rpcAbout = () => ({
+    name: PRODUCT + " layer RPC", version: RPC_VERSION, protocol: "JSON-RPC 2.0", url: (site || "") + "/rpc", also: (site || "") + "/api/layer/rpc",
+    serves: "the layer's own ledger: the blocks its operator sealed, which anyone can download and replay. It is not a Solana node.",
+    key: "none", batch: MAX_BATCH, perMinute: { reads: LIMITS.lrpc, entries: LIMITS.entries },
+    example: { jsonrpc: "2.0", id: 1, method: "zcc_getLayer", params: [] },
+    methods: METHODS,
+  });
+
   return async function handle({ method, path, query = {}, body, ip = "local", auth = "" }) {
     try {
+      if (path === "/rpc" && layer) path = "/api/layer/rpc";
       if (!path.startsWith("/api/") && path !== "/api") return null;
       if (method === "HEAD") method = "GET";
       // A route that does not exist on this server is unknown, whatever the method.
@@ -199,6 +216,7 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
           visibleOnChain: ["sender", "amount", "time", "one-time address"], notVisibleOnChain: ["recipient's address", "recipient's wallet", "note"],
           independent: "Not affiliated with Zcash, Electric Coin Co. or Zclassic.",
           ...(layer ? { layer: { open: true, vault: layer.vault, chain: layer.chain, status: "/api/layer" } } : {}),
+          ...(layer ? { rpc: { url: (site || "") + "/rpc", protocol: "JSON-RPC 2.0", key: "none", methods: METHODS.length, serves: "the layer's ledger, not a Solana node" } } : {}),
           // What is post-quantum, and what is not.
           ...(layer ? { postQuantum: {
             scheme: Q.SCHEME, standard: Q.STANDARD, publicKeyBytes: Q.PUBLIC_KEY_BYTES, signatureBytes: Q.SIGNATURE_BYTES, address: "zcq1…",
@@ -239,6 +257,11 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
           const from = Math.max(1, Number.parseInt(query.from || "1", 10) || 1);
           const limit = Math.min(200, Math.max(1, Number.parseInt(query.limit || "200", 10) || 200));
           return json(200, await layer.blocks(from, limit));
+        }
+        if (path === "/api/layer/rpc") {
+          if (method === "GET") return json(200, rpcAbout(), OPEN);
+          const out = await rpc(body, (bucket) => limited(ip, bucket));
+          return json(out.status, out.body, out.status === 429 ? { ...OPEN, "retry-after": "30" } : OPEN);
         }
         if (path === "/api/layer/entries") {
           if (limited(ip, "entries")) return slow();

@@ -431,6 +431,7 @@ async function layerInfo() {
     layer.on = on;
     document.documentElement.dataset.layer = on ? "on" : "off";
     try { localStorage.setItem("zcc.layer", on ? "on" : "off"); } catch {}
+    if (on) dispatchEvent(new Event("zcc-layer-on"));
     paintHints();
   }
   return layer.info;
@@ -761,6 +762,52 @@ $("#ck-quantum").addEventListener("click", async (e) => {
   b.disabled = false;
 });
 paintQuantum();
+
+/* ── the layer's RPC: every button sends a real call and shows the answer as it came ── */
+const RPC_URL = location.origin + "/rpc";
+const rpcArgs = {
+  zcc_getBlock: () => ["latest"],
+  zcc_getBlocks: () => [1, 2],
+  zcc_getBalance: () => [layer.blocks[0]?.entries[0]?.to || Z.base58.encode(Z.publicOf(Z.randomKeys().s))],
+  zcc_getNonce: () => [layer.blocks[0]?.entries[0]?.to || Z.base58.encode(Z.publicOf(Z.randomKeys().s))],
+  zcc_estimateExit: () => ["10000000"],
+  zcc_readAddress: () => [state.keys?.address || Z.randomKeys().address],
+};
+let rpcSeq = 0;
+async function rpcRun(method, about) {
+  const params = (rpcArgs[method] || (() => []))(), body = JSON.stringify({ jsonrpc: "2.0", id: ++rpcSeq, method, params });
+  for (const b of $$("#rpc-m button")) b.setAttribute("aria-pressed", b.dataset.m === method);
+  $("#rpc-about").textContent = about;
+  $("#rpc-req").textContent = "curl -s " + RPC_URL + " \\\n  -H 'content-type: application/json' \\\n  -d '" + body + "'";
+  $("#rpc-status").textContent = "Asking…";
+  const mine = rpcSeq, t0 = performance.now();
+  try {
+    const r = await fetch("/rpc", { method: "POST", headers: { "content-type": "application/json" }, body });
+    const text = await r.text();
+    if (mine !== rpcSeq) return;
+    let shown = text;
+    try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+    $("#rpc-res").textContent = shown.length > 9000 ? shown.slice(0, 9000) + "\n… (cut here; the full answer is longer)" : shown;
+    $("#rpc-res").scrollTop = 0;
+    $("#rpc-status").textContent = r.status + " · " + Math.round(performance.now() - t0) + " ms · " + new Blob([text]).size.toLocaleString("en-US") + " bytes";
+  } catch { if (mine === rpcSeq) { $("#rpc-res").textContent = ""; $("#rpc-status").textContent = "The RPC did not answer. Try again."; } }
+}
+async function rpcSetup() {
+  $("#rpc-url").textContent = RPC_URL;
+  let list;
+  try { list = (await (await fetch("/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 0, method: "zcc_methods", params: [] }) })).json()).result; } catch { return; }
+  if (!Array.isArray(list)) return;
+  // A method that needs something signed, or a transaction of yours, is listed in the docs and not offered as a button.
+  const tryable = list.filter((m) => m.name !== "zcc_sendEntry" && m.name !== "zcc_getPayment");
+  $("#rpc-m").innerHTML = tryable.map((m) => '<button type="button" aria-pressed="false" data-m="' + esc(m.name) + '">' + esc(m.name) + "</button>").join("");
+  $("#rpc-count").textContent = list.length + " methods.";
+  const about = new Map(list.map((m) => [m.name, m.about]));
+  $("#rpc-m").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) rpcRun(b.dataset.m, about.get(b.dataset.m)); });
+  // the first call leaves when the section comes on screen
+  const io = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) { io.disconnect(); rpcRun("zcc_getLayer", about.get("zcc_getLayer")); } }, { rootMargin: "0px 0px -20% 0px" });
+  io.observe($("#rpc"));
+}
+if (layer.on) rpcSetup(); else addEventListener("zcc-layer-on", rpcSetup, { once: true });
 
 /* ── facts, links, menu ── */
 $("#f-reg").textContent = Z.REGISTRY_ADDRESS;
