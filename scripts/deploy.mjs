@@ -38,7 +38,7 @@ for (const f of ["core/stealth.mjs", "core/tx.mjs", "core/layer.mjs", "server/ap
     "Vault on Solana: " + op.vault,
     "Address that writes block hashes on Solana: " + op.anchor, "",
   ].join("\n") : "";
-  writeFileSync(join(out, "public", "llms.txt"), readFileSync(join(root, "site", "llms.txt"), "utf8").split("%%SITE%%").join(site).replace("\n## Independence", layerPart + "\n## Independence"));
+  writeFileSync(join(out, "public", "llms.txt"), readFileSync(join(root, "site", "llms.txt"), "utf8").split("%%SITE%%").join(site).replace("\n## Independence", layerPart + (links.ca ? "\n## Token\n\n$" + (links.ticker || "") + " on Solana: " + links.ca + "\n" : "") + "\n## Independence"));
 }
 
 // Date every asset address by its content, so a changed file is seen at once.
