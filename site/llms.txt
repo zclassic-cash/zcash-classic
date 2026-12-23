@@ -8,6 +8,7 @@ Site: %%SITE%%
 Docs: %%SITE%%/docs
 Source: %%SITE%%/source/
 X: https://x.com/Zclassic_cash
+GitHub: https://github.com/zclassic-cash/zcash-classic
 API description: %%SITE%%/api/openapi.json
 
 ## What is public and what is not
