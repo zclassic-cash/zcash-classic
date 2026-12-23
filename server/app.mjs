@@ -84,9 +84,10 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
       const rows = j.result || [];
       return {
         registry: REGISTRY_ADDRESS, network,
-        payments: rows.filter((r) => !r.err).flatMap((r) => memosIn(r.memo).slice(0, 1).map((memo) => ({ signature: r.signature, slot: r.slot, time: r.blockTime ?? null, memo }))),
+        payments: rows.filter((r) => !r.err).flatMap((r) => memosIn(r.memo).slice(0, 1).map((memo) => ({ signature: r.signature, slot: r.slot, ...(r.blockTime ? { time: r.blockTime } : {}), memo }))),
         read: rows.length,
-        next: rows.length === limit ? rows[rows.length - 1].signature : null,
+        // a cursor only when there is more to read: an answer never carries an empty value
+        ...(rows.length === limit ? { next: rows[rows.length - 1].signature } : {}),
         readAt: new Date(now()).toISOString(),
       };
     });

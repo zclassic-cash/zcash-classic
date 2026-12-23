@@ -54,6 +54,7 @@ if (layer?.open) {
     const j2 = json(await q2.text());
     check(q2.status === 400 && j2?.error?.code === "not-enough", "a well-signed ML-DSA entry from an empty address is read, then refused for lack of funds (" + q2.status + " " + j2?.error?.code + ")");
     const a1 = await get("/api/address?value=" + me.address); check(json(a1.text)?.kind === "post-quantum address", "/api/address reads a zcq1 address"); }
+  { const f = await get("/api/feed?limit=5"); check(!f.text.includes("null"), "the registry feed carries no empty value"); }
   // the layer's RPC: it describes itself, says what the other routes say, hands out blocks that replay, and refuses what it should
   { const { METHODS } = await import("../server/rpc.mjs");
     const call = async (bodyOut, path = "/rpc") => { const r = await fetch(site + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(bodyOut) }); return { status: r.status, j: json(await r.text()) }; };
