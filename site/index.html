@@ -137,7 +137,7 @@
 <!-- ─────────────── the layer ─────────────── -->
 <section class="sec l2" id="layer">
   <div class="head"><p class="eyebrow">The layer</p><h2>A second ledger, written back to Solana.</h2>
-  <p>Solana keeps the SOL, in a vault. The layer keeps who holds it, one-time address by one-time address. Each block's hash goes on Solana, and your browser can replay every block from the first.</p></div>
+  <p>Solana keeps the SOL, in a vault. The layer keeps who holds it, one-time address by one-time address. Each block's hash goes on Solana, and your browser can replay every block from the first. The vault is an ordinary Solana wallet and one operator holds its key: SOL inside the layer is in that operator's custody.</p></div>
   <dl class="facts">
     <div><dt>Latest block</dt><dd><b id="ly-height">…</b><span id="ly-time"></span></dd></div>
     <div><dt>SOL inside</dt><dd><b id="ly-inside">…</b><span id="ly-addr"></span></dd></div>
@@ -169,7 +169,8 @@
 <!-- ─────────────── mechanism ─────────────── -->
 <section class="sec" id="mechanism">
   <div class="head"><p class="eyebrow">Mechanism</p><h2>How a payment reaches you without naming you.</h2>
-  <p>No contract, no pool, no custody. Four steps, all of them ordinary Solana.</p></div>
+  <p class="l1">A direct payment needs no contract and no pool, and nobody holds it for you. Four steps, all of them ordinary Solana.</p>
+  <p class="l2">A payment made directly on Solana needs no contract and no pool, and nobody holds it for you: four steps, all of them ordinary Solana. The layer is different: its SOL sits in a vault whose key one operator holds.</p></div>
   <ol class="steps">
     <li><b>01</b><h3>You post an address</h3><p>It starts with <code>zcc1</code> and holds two public keys: one to spend, one to view.</p><code class="f">S, V</code></li>
     <li><b>02</b><h3>The payer derives a new one</h3><p>Their wallet picks a random number and combines it with your keys. Out comes a Solana address nobody has seen before.</p><code class="f">P = S + H(r·V)·G</code></li>
@@ -240,7 +241,7 @@
     <details><summary>Is this Zcash?</summary><p>No. It runs on Solana and it is an independent project. The name comes from a 2016 fork of Zcash and from what its founder said about it.</p></details>
     <details><summary>Is it shielded?</summary><p>No. Zcash hides amounts with zero-knowledge proofs. Here the payer and the amount stay public; what is hidden is who received the payment.</p></details>
     <details class="l2"><summary>Is it a real layer 2?</summary><p>It is a second ledger on top of Solana: the SOL sits in a vault on Solana, the balances live in the layer's blocks, and each block's hash is written to Solana. It is not a rollup with proofs. One operator seals the blocks and holds the vault key, and nothing on Solana can force it to pay an exit.</p></details>
-    <details class="l1"><summary>Who holds my money?</summary><p>You do. A payment sits in an ordinary Solana address whose key only you can compute. There is no contract and no pool.</p></details>
+    <details class="l1"><summary>Who holds my money?</summary><p>You do. A direct payment sits in an ordinary Solana address whose key only you can compute. There is no contract and no pool.</p></details>
     <details class="l2"><summary>Who holds my money?</summary><p>Paid directly on Solana: you do, in an address only your key opens. Inside the layer: the vault on Solana does, and one operator holds its key. Anyone can check that the vault holds what the blocks say. Keep small amounts inside.</p></details>
     <details class="l1"><summary>What does it cost?</summary><p>The Solana network fee, 0.000005 SOL per transaction. The protocol takes 0%. A new address must receive at least 0.00089088 SOL, a Solana rule.</p></details>
     <details class="l2"><summary>What does it cost?</summary><p>Inside the layer, nothing. Entering costs the Solana network fee, 0.000005 SOL. Exiting costs the same, taken from what you receive, and must be at least 0.001 SOL. The protocol takes 0%.</p></details>

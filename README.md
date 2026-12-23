@@ -1,6 +1,6 @@
 # Zcash Classic
 
-Private addresses on Solana. You post one address; every payment lands on a fresh Solana address that only your key can find and spend. No contract, no pool, no custody, no protocol fee.
+Private addresses on Solana. You post one address; every payment lands on a fresh Solana address that only your key can find and spend. For these direct payments there is no contract, no pool, no custody and no protocol fee. The layer (below) is different: its SOL sits in a vault held by one operator.
 
 Independent project. Not affiliated with Zcash, Electric Coin Co. or Zclassic. Not audited.
 
@@ -19,7 +19,7 @@ The sender and the amount stay public. What is hidden is who received the paymen
 
     core/stealth.mjs   keys, addresses, one-time addresses, notes, scalar signatures
     core/tx.mjs        a small Solana transaction writer (payment, collection)
-    server/app.mjs     /api/health, /api/feed, /api/rpc (a narrow relay); holds no key
+    server/app.mjs     /api/health, /api/feed, /api/rpc (a narrow relay); holds no user key
     site/              the page; assets/engine.js is core/ packed into one file
     test/              node --test test/
     scripts/check-mainnet.mjs   asks Solana mainnet to simulate a payment and to verify a one-time signature
@@ -40,7 +40,7 @@ MIT licence.
 
 ## The API
 
-JSON, no key. The server holds no key and no funds.
+JSON, no API key. The server holds no user key. Where the layer is open it holds the operator's key, which controls the vault.
 
 | Route | What it does |
 |---|---|
@@ -73,7 +73,7 @@ The rules are in `core/layer.mjs` (the same file runs in the page and on the ser
   vault with one transaction (memo `zcw:1:<exit id>`), then seals a receipt.
 - Each block hash is written on Solana (memo `zcb:1:<height>:<hash>`).
 
-What it asks you to trust: one operator seals the blocks and holds the key of the vault. It cannot forge a `pay`
+**The layer is custodial.** What it asks you to trust: one operator seals the blocks and holds the key of the vault, an ordinary Solana wallet. It cannot forge a `pay`
 or an `exit`; nothing on Solana forces it to pay an exit. Every block is public, and the page replays them all
 before it shows a balance. This is not a rollup with proofs.
 

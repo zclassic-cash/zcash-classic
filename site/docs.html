@@ -103,7 +103,8 @@ block hash = SHA-256(layer ‖ height ‖ previous block hash ‖ time ‖ hash 
 </ul>
 
 <h2>API</h2>
-<p>The site's server holds no key and no user data.</p>
+<p class="l1">For direct payments the site's server holds no key and no user data.</p>
+<p class="l2">The server holds no user key and no user data. It holds one key, the operator's: it seals the layer's blocks, signs the Solana transactions that pay exits, and controls the vault. SOL inside the layer is in the operator's custody. SOL paid directly on Solana is not.</p>
 <table>
 <tr><th>Route</th><th>What it returns</th></tr>
 <tr><td><code>GET /api/health</code></td><td>The constants above, the route list and the latest Solana slot the server has read.</td></tr>

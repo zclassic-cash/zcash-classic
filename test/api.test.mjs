@@ -35,8 +35,9 @@ test("health says what this is and names a live Solana slot", async () => {
   assert.equal(r.status, 200);
   assert.equal(h.product, "Zcash Classic");
   assert.equal(h.solana.slot, 485000000);
-  assert.equal(h.holdsKeys, false);
-  assert.equal(h.holdsFunds, false);
+  assert.equal(h.custody.serverHoldsUserKeys, false);
+  assert.equal(h.custody.serverHoldsOperatorKey, false, "no layer here: the server holds no key at all");
+  assert.equal(h.custody.layer, undefined);
   assert.equal(h.smallestPayment.sol, "0.00089088");
   assert.ok(h.routes.includes("/api/payment") && !h.routes.some((x) => x.startsWith("/api/layer")), "no layer route is listed without an operator");
   assert.equal(h.layer, undefined);

@@ -283,9 +283,12 @@ export function createLayer({ store, solana, keys, mode = "open", now = () => Da
     // A value that could not be read, or that does not exist yet, is left out: nothing here is ever empty.
     return {
       open: true, mode, chain, vault, anchorPayer: keys.anchor.address,
+      custody: { kind: "custodial", vault: "an ordinary Solana wallet", operators: 1, operatorCan: ["seal or refuse an entry", "delay or withhold an exit"], operatorCannot: ["forge a pay entry", "forge an exit entry", "credit an address without a Solana transfer into the vault"] },
       height: head.height, hash: head.hash, ...(head.time ? { time: head.time } : {}), addresses: funded,
       inside: state.inside.toString(), leaving: { count: state.exits.size, lamports: leaving.toString() },
       ...(heldCache.value !== null ? { heldOnSolana: heldCache.value } : {}),
+      // What the layer owes (balances inside plus exits not yet paid) against what the vault holds on Solana. Anyone can redo this sum.
+      ...(heldCache.value !== null ? { solvency: { owed: (state.inside + leaving).toString(), held: heldCache.value, covered: BigInt(heldCache.value) >= state.inside + leaving, checkYourself: "replay /api/layer/blocks, then read the vault's balance on Solana" } } : {}),
       ...(head.anchor ? { anchor: head.anchor } : {}), ticked: head.ticked,
       rules: { protocolFeeLamports: 0, exitNetworkFeeLamports: Number(L.EXIT_FEE), minExitLamports: Number(L.MIN_EXIT) },
       memos: { enter: L.ENTER_PREFIX + "<one-time address>:<hint>", exit: L.EXIT_PREFIX + "<exit id>", anchor: L.ANCHOR_PREFIX + "<height>:<block hash>" },

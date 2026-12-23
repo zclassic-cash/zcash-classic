@@ -19,7 +19,7 @@ x = await get("/source/core/stealth.mjs.txt"); check(x.r.status === 200 && x.tex
 x = await get("/source/core/layer.mjs.txt"); check(x.r.status === 200 && x.text.includes("stateRoot"), "the layer's rules are published");
 
 x = await get("/api/health"); let h = json(x.text);
-check(x.r.status === 200 && h?.product === "Zcash Classic" && h.holdsKeys === false, "health: " + (h?.summary || "").slice(0, 60) + "…");
+check(x.r.status === 200 && h?.product === "Zcash Classic" && h.custody?.serverHoldsUserKeys === false, "health: " + (h?.summary || "").slice(0, 60) + "…");
 check(h?.registry === "7vUkugFWjkzvcR4B7cjck1XQ6eqLDPGwouquLgjUpaSK", "health names the registry");
 check(h?.site === site, "health names this site, not the machine that built it (" + h?.site + ")");
 x = await get("/api/layer"); const layer = json(x.text);
@@ -28,7 +28,10 @@ if (layer?.open) {
   const L = await import("../core/layer.mjs");
   check(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(layer.vault) && layer.chain === L.chainOf(layer.vault), "the layer names its vault on Solana (" + layer.vault + ")");
   check(!x.text.includes("null"), "the layer's status carries no empty value");
+  check(layer.solvency?.covered === true && BigInt(layer.solvency.held) >= BigInt(layer.solvency.owed), "the layer says the vault covers what it owes (" + layer.solvency?.held + " held for " + layer.solvency?.owed + " owed)");
   check(h?.layer?.vault === layer.vault, "health names the same vault");
+  check(/custodial/.test(h?.custody?.layer || "") && h.custody.serverHoldsOperatorKey === true && /custodial/.test(h.summary) && layer.custody?.kind === "custodial", "health and the layer both say the vault is custodial");
+  { const page = await get("/"); const docs = await get("/docs"); const ll = await get("/llms.txt"); check(/in that operator's custody/.test(page.text) && /operator's custody/.test(docs.text) && /Custody:/.test(ll.text), "the page, the docs and llms.txt say who holds the vault"); }
   check(Date.now() - layer.ticked < 240_000, "the operator's clock ran in the last four minutes (" + Math.round((Date.now() - layer.ticked) / 1000) + " s ago)");
   // every block, replayed here with the published rules, must lead to the head the server announces
   const all = []; let head = null;

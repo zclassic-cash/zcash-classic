@@ -2,7 +2,7 @@
 
 Private addresses on Solana. One address to publish (it starts with zcc1); every payment sent to it lands on a
 one-time Solana address that only the recipient's key can find and spend. No protocol fee. The site's server holds
-no key and no funds.
+no key and no funds for these direct payments.
 
 Site: %%SITE%%
 Docs: %%SITE%%/docs

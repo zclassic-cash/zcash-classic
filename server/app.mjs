@@ -1,4 +1,4 @@
-// The server holds no key and no user data. What it does:
+// The server holds no user key and no user data. With a layer it holds one key, the operator's, which controls the vault. What it does:
 //   /api/health    what this is, the constants a client needs, and the latest Solana slot it has read
 //   /api/feed      the registry's payment memos, read from Solana and cached for a few seconds
 //   /api/payment   one transaction, read from Solana and checked: is it a payment made with this protocol?
@@ -145,7 +145,9 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
     const ok = (description) => ({ 200: { description } });
     return {
       openapi: "3.0.3",
-      info: { title: PRODUCT + " API", version: "1." + VERSION, description: "Private addresses on Solana. The server holds no key and no funds: it reads Solana, relays signed transactions and answers questions about addresses and payments." },
+      info: { title: PRODUCT + " API", version: "1." + VERSION, description: layer
+        ? "A layer 2 on Solana for private payments, and direct payments to private addresses. Direct payments are held by nobody. The layer is custodial: its SOL sits in a vault on Solana whose key one operator holds."
+        : "Private addresses on Solana. The server holds no key and no funds: it reads Solana, relays signed transactions and answers questions about addresses and payments." },
       servers: [{ url: site || "/" }],
       paths: {
         "/api/health": { get: { summary: "What this is, the constants a client needs, and the latest Solana slot read by the server.", responses: ok("JSON") } },
@@ -178,11 +180,19 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
         try { solana = await slot(); } catch { solana = lastSlot; }
         return json(200, {
           product: PRODUCT,
-          summary: "Private addresses on Solana. One address to publish; each payment lands on a one-time Solana address that only the recipient's key can find and spend.",
+          summary: layer
+            ? "A layer 2 on Solana for private payments: a second ledger whose block hashes are written on Solana. It is custodial: one operator seals the blocks and holds the key of the vault. Payments made directly on Solana need no operator and no custody."
+            : "Private addresses on Solana. One address to publish; each payment lands on a one-time Solana address that only the recipient's key can find and spend.",
           network, registry: REGISTRY_ADDRESS,
           ...(solana ? { solana } : {}),
           format: { address: HRP + "1…", viewingKey: VIEW_HRP + "1…", memo: MEMO_PREFIX + "<base64url: ephemeral key, tag, sealed note>", noteBytes: NOTE_MAX },
-          protocolFee: 0, holdsKeys: false, holdsFunds: false, asset: "SOL",
+          protocolFee: 0, asset: "SOL",
+          // Who holds what, said plainly. A direct payment is held by nobody; the layer's vault is held by its operator.
+          custody: {
+            directPayments: "none: a payment sits at a Solana address that only the recipient's key can spend",
+            ...(layer ? { layer: "custodial: the vault is an ordinary Solana wallet and one operator holds its key", vault: layer.vault, operators: 1 } : {}),
+            serverHoldsUserKeys: false, serverHoldsOperatorKey: !!layer,
+          },
           smallestPayment: { lamports: String(RENT_FLOOR), sol: sol(RENT_FLOOR), why: "Solana's rent floor for a new account" },
           visibleOnChain: ["sender", "amount", "time", "one-time address"], notVisibleOnChain: ["recipient's address", "recipient's wallet", "note"],
           independent: "Not affiliated with Zcash, Electric Coin Co. or Zclassic.",
