@@ -548,10 +548,14 @@ function paintLayer() {
   if (t) {
     $("#tx-bal-sol").textContent = state.keys ? T.lamportsToSol(layerBalance()) + " at your address" : "No fee, no minimum";
     $("#tx-bal-token").textContent = state.keys ? units(layerTokens()) + " at your address" : "No fee, no minimum";
-    $("#tk-inside").textContent = units(t.inside) + " " + sym();
-    $("#tk-addr").textContent = "On " + t.addresses + " one-time address" + (t.addresses === 1 ? "" : "es") + "." + (t.leaving.count ? " " + units(t.leaving.amount) + " on its way out." : "");
-    $("#tk-held").textContent = t.heldOnSolana === undefined ? "Not readable now" : units(t.heldOnSolana) + " " + sym();
-    $("#tk-vault").innerHTML = simulated() ? "Local test: Solana is simulated on this machine." : "In the vault's token account, " + link(scan("account", t.vaultAccount), esc(short(t.vaultAccount, 6))) + ".";
+    // Until tokens are inside, the two tiles say how they get there and where they are kept, rather than a bare zero.
+    const some = BigInt(t.inside) > 0n || t.leaving.count > 0 || BigInt(t.heldOnSolana || "0") > 0n;
+    $("#tk-inside-l").textContent = some ? "Inside the layer" : "Moving in";
+    $("#tk-held-l").textContent = some ? "Held by the vault" : "Kept in";
+    $("#tk-inside").textContent = some ? units(t.inside) + " " + sym() : "One transfer";
+    $("#tk-addr").textContent = some ? "On " + t.addresses + " one-time address" + (t.addresses === 1 ? "" : "es") + "." + (t.leaving.count ? " " + units(t.leaving.amount) + " on its way out." : "") : "From your wallet to the vault's token account. The same amount appears on a one-time address of yours.";
+    $("#tk-held").textContent = some ? (t.heldOnSolana === undefined ? "Not readable now" : units(t.heldOnSolana) + " " + sym()) : short(t.vaultAccount, 6);
+    $("#tk-vault").innerHTML = simulated() ? "Local test: Solana is simulated on this machine." : some ? "In the vault's token account, " + link(scan("account", t.vaultAccount), esc(short(t.vaultAccount, 6))) + "." : "The vault's token account " + link(scan("account", t.vaultAccount), "on Solana") + ". It belongs to the vault and holds " + esc(sym()) + " only.";
     $("#tk-min").textContent = units(t.minExit) + " " + sym();
     const a = $("#tk-mint"); a.textContent = t.mint; a.href = scan("token", t.mint);
   }
