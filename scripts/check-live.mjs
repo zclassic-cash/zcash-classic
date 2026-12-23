@@ -40,6 +40,20 @@ if (layer?.open) {
   check(layer.height === 0 ? all.length === 0 : replayed?.head?.hash === head?.hash && all.length === head?.height, "the " + all.length + " blocks replay to the announced head" + (replayed?.error ? ": " + replayed.error : ""));
   if (replayed?.state) check(replayed.state.inside.toString() === layer.inside || all.length !== layer.height, "what the replay finds inside is what the server says (" + layer.inside + " lamports)");
   if (layer.heldOnSolana !== undefined && replayed?.state) { let leaving = 0n; for (const e of replayed.state.exits.values()) leaving += e.lamports; check(BigInt(layer.heldOnSolana) >= replayed.state.inside + leaving, "the vault holds at least what the layer owes (" + layer.heldOnSolana + " lamports held)"); }
+  // post-quantum addresses: what the server says, what the page says, and that the rules refuse a forged ML-DSA entry
+  check(layer.quantum?.scheme === "ML-DSA-65" && /^\d+$/.test(layer.quantum.lamports) && h?.postQuantum?.signatureBytes === 3309 && h.postQuantum.doesNotCover.length >= 3 && /ML-DSA-65/.test(h.summary), "health and the layer describe the post-quantum addresses and their limits");
+  { const page = await get("/"); const docs = await get("/docs"); const ll = await get("/llms.txt"); check(/id="tab-quantum"/.test(page.text) && /sign with ed25519/.test(page.text) && /id="post-quantum"/.test(docs.text) && /zcq1/.test(ll.text), "the page, the docs and llms.txt carry the post-quantum part and say what it does not cover"); }
+  if (replayed?.state) { let behind = 0n; for (const a of replayed.state.quantum.values()) behind += a.balance; check(behind.toString() === layer.quantum.lamports || all.length !== layer.height, "the replay finds the same SOL behind post-quantum addresses as the server says (" + layer.quantum.lamports + " lamports)"); }
+  { const Q = await import("../core/quantum.mjs"); const me = Q.create(), other = Q.create();
+    const forged = L.signQuantumPay({ keys: { ...other, address: me.address }, to: other.address, lamports: 1000n, nonce: 0, chain: layer.chain });
+    const q1 = await fetch(site + "/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(forged) });
+    const j1 = json(await q1.text());
+    check(q1.status === 400 && j1?.error?.code === "bad-signature", "an ML-DSA entry signed by the wrong key is refused (" + q1.status + " " + j1?.error?.code + ")");
+    const empty = L.signQuantumPay({ keys: me, to: other.address, lamports: 1000n, nonce: 0, chain: layer.chain });
+    const q2 = await fetch(site + "/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(empty) });
+    const j2 = json(await q2.text());
+    check(q2.status === 400 && j2?.error?.code === "not-enough", "a well-signed ML-DSA entry from an empty address is read, then refused for lack of funds (" + q2.status + " " + j2?.error?.code + ")");
+    const a1 = await get("/api/address?value=" + me.address); check(json(a1.text)?.kind === "post-quantum address", "/api/address reads a zcq1 address"); }
   const m2 = await fetch(site + "/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "pay", from: "x", to: "y", lamports: "1", nonce: 0, sig: "z" }) });
   check(m2.status === 400, "a forged entry is refused (" + m2.status + ")");
   const m3 = await fetch(site + "/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "enter", solana: "x", to: "y", lamports: "1000000000" }) });

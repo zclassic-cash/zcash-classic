@@ -28,7 +28,7 @@
     <a class="brand" href="#top"><img src="assets/logo.png" alt="" width="180" height="120">Zcash Classic</a>
     <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
     <div class="links" id="links">
-      <a href="#address">Address</a><a class="l2" href="#layer">Layer</a><a href="#keys">Keys</a><a href="#mechanism">Mechanism</a><a href="docs.html">Docs</a>
+      <a href="#address">Address</a><a class="l2" href="#layer">Layer</a><a class="l2" href="#quantum">Quantum</a><a href="#keys">Keys</a><a href="#mechanism">Mechanism</a><a href="docs.html">Docs</a>
     </div>
     <div class="soc">
       <button class="ca" type="button" hidden aria-label="Copy the token address"><b>CA</b><span></span></button>
@@ -65,6 +65,7 @@
       <button role="tab" class="l2" id="tab-enter" aria-controls="p-enter" aria-selected="false" tabindex="-1"><b></b>Enter</button>
       <button role="tab" id="tab-send" aria-controls="p-send" aria-selected="false" tabindex="-1"><b></b>Pay</button>
       <button role="tab" id="tab-collect" aria-controls="p-collect" aria-selected="false" tabindex="-1"><b></b>Collect</button>
+      <button role="tab" class="l2" id="tab-quantum" aria-controls="p-quantum" aria-selected="false" tabindex="-1"><b></b>Quantum</button>
     </div>
 
     <div class="panel" role="tabpanel" id="p-receive" aria-labelledby="tab-receive">
@@ -131,6 +132,46 @@
       </div>
       <p class="msg" id="cl-msg" role="status"></p>
     </div>
+
+    <div class="panel" role="tabpanel" id="p-quantum" aria-labelledby="tab-quantum" hidden>
+      <div id="q-closed">
+        <h3>Open a post-quantum address</h3>
+        <p>SOL behind it, inside the layer, moves only with an ML-DSA signature, the lattice scheme standardized as FIPS 204 to hold against quantum computers. Its key is made in this tab from 32 random bytes, not from your wallet.</p>
+        <div class="row"><button class="btn b1" type="button" id="q-new">Make a new address</button></div>
+        <form id="q-form" novalidate>
+          <label class="lab" for="q-code">Or open one with its recovery code</label>
+          <div class="field"><input id="q-code" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="zcqkey1…" aria-describedby="q-msg"><button class="btn b2 sm" type="submit">Open</button></div>
+        </form>
+      </div>
+      <div id="q-open-box" hidden>
+        <h3>Your post-quantum address <span class="chip" id="q-bal"></span></h3>
+        <p>Anyone inside the layer can pay it. Only your ML-DSA key can move what it holds. It is a fixed, public address: it does not hide who you are.</p>
+        <div class="field mono-box"><code id="q-address"></code><button class="btn b2 sm" type="button" data-copy="q-address">Copy</button></div>
+        <details class="more" id="q-more"><summary>Show my recovery code</summary>
+          <p>This code is the key. Whoever has it can move the SOL, and without it nobody can, this site included. It is kept in this tab only: save it before you move anything.</p>
+          <div class="field mono-box"><code id="q-secret"></code><button class="btn b2 sm" type="button" data-copy="q-secret">Copy</button></div>
+        </details>
+        <label class="tick"><input type="checkbox" id="q-saved"><span>I saved my recovery code somewhere safe</span></label>
+
+        <form id="q-in" novalidate>
+          <label class="lab" for="q-in-amount">Move SOL behind it, from your private address in the layer</label>
+          <div class="field"><input id="q-in-amount" inputmode="decimal" autocomplete="off" placeholder="0.05" aria-describedby="q-in-amount-err"><button class="btn b1 sm" type="submit" id="q-in-send">Move behind it</button></div>
+          <p class="err" id="q-in-amount-err" role="alert"></p>
+          <p class="hint" id="q-in-hint"></p>
+        </form>
+
+        <form id="q-out" novalidate>
+          <label class="lab" for="q-to">Send from it</label>
+          <textarea id="q-to" rows="2" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="zcq1…, zcc1…, or a Solana address to exit" aria-describedby="q-to-err"></textarea>
+          <p class="err" id="q-to-err" role="alert"></p>
+          <div class="field"><input id="q-amount" inputmode="decimal" autocomplete="off" placeholder="Amount, in SOL" aria-label="Amount, in SOL" aria-describedby="q-amount-err"><button class="btn b1 sm" type="submit" id="q-send">Sign and send</button></div>
+          <p class="err" id="q-amount-err" role="alert"></p>
+          <p class="hint">Signed in this tab with ML-DSA-65. To a post-quantum or private address: free, inside the layer. To a Solana address: an exit, paid by the vault.</p>
+        </form>
+        <div class="row"><button class="btn b2" type="button" id="q-lock">Lock</button></div>
+      </div>
+      <div class="msg" id="q-msg" role="status"></div>
+    </div>
   </div>
 </section>
 
@@ -148,6 +189,23 @@
     <div class="bhead"><h3>Latest blocks</h3><span class="hint" id="ly-live"></span></div>
     <div id="ly-blocks" aria-live="polite"></div>
   </div>
+</section>
+
+<!-- ─────────────── post-quantum ─────────────── -->
+<section class="sec l2" id="quantum">
+  <div class="head"><p class="eyebrow">Post-quantum</p><h2>Addresses only a post-quantum signature can move.</h2>
+  <p>Inside the layer, you can put SOL behind an address that starts with <code>zcq1</code>. It is the hash of an ML-DSA public key, and every move out of it carries an ML-DSA signature that each replay checks. A machine able to break today's wallet signatures still could not sign for it.</p></div>
+  <dl class="facts">
+    <div><dt>Signature</dt><dd><b>ML-DSA-65</b><span>A lattice signature, standardized by NIST as FIPS 204.</span></dd></div>
+    <div><dt>Public key</dt><dd><b>1,952 bytes</b><span>The address is its hash. The key is shown when it signs.</span></dd></div>
+    <div><dt>Each signature</dt><dd><b>3,309 bytes</b><span>Stored in the block, checked again by every replay.</span></dd></div>
+    <div><dt id="qf-t">The address</dt><dd><b id="qf-sol">zcq1…</b><span id="qf-n">62 characters with a checksum: the hash of the public key.</span></dd></div>
+  </dl>
+  <div class="ledger">
+    <div class="hid"><p class="lab">What it protects</p><ul><li>SOL behind a <code>zcq1</code> address, inside the layer</li><li>Moving it takes an ML-DSA signature</li><li>The operator cannot forge that signature</li></ul></div>
+    <div><p class="lab">What stays as it was</p><ul><li>Solana, the vault and the operator sign with ed25519</li><li>Entering and exiting are ordinary Solana transfers</li><li>A <code>zcq1</code> address is public: it hides nothing</li></ul></div>
+  </div>
+  <div class="row"><button class="btn b1" type="button" data-go="quantum">Open a post-quantum address</button></div>
 </section>
 
 <!-- ─────────────── keys ─────────────── -->
@@ -206,6 +264,7 @@
     <div class="run"><button class="btn b1" type="button" id="ck-math">Run the math here</button><p class="hint">Makes a key, pays it, finds the payment, signs for it.</p><ol class="log" id="ck-math-log" aria-live="polite"></ol></div>
     <div class="run"><button class="btn b1" type="button" id="ck-sim">Ask mainnet to simulate it</button><p class="hint">Solana runs a payment and checks a one-time signature. Simulation only.</p><ol class="log" id="ck-sim-log" aria-live="polite"></ol></div>
     <div class="run l2"><button class="btn b1" type="button" id="ck-replay">Replay the layer here</button><p class="hint">Downloads every block and applies the rules to each, in this tab.</p><ol class="log" id="ck-replay-log" aria-live="polite"></ol></div>
+    <div class="run l2"><button class="btn b1" type="button" id="ck-quantum">Sign post-quantum here</button><p class="hint">Makes an ML-DSA key, signs a layer entry, then tries to cheat.</p><ol class="log" id="ck-quantum-log" aria-live="polite"></ol></div>
   </div>
   <dl class="facts" id="facts">
     <div><dt>Registry</dt><dd><a id="f-reg" href="#" rel="noopener" target="_blank"></a><span>The address every payment lists. Nobody holds a key for it.</span></dd></div>
@@ -247,6 +306,7 @@
     <details class="l1"><summary>What does it cost?</summary><p>The Solana network fee, 0.000005 SOL per transaction. The protocol takes 0%. A new address must receive at least 0.00089088 SOL, a Solana rule.</p></details>
     <details class="l2"><summary>What does it cost?</summary><p>Inside the layer, nothing. Entering costs the Solana network fee, 0.000005 SOL. Exiting costs the same, taken from what you receive, and must be at least 0.001 SOL. The protocol takes 0%.</p></details>
     <details class="l2"><summary>Is it more private inside the layer?</summary><p>It hides the same thing: who is behind a one-time address. What changes is the cost. A payment inside the layer is free, has no minimum and never touches Solana.</p></details>
+    <details class="l2"><summary>What is post-quantum here?</summary><p>One thing: SOL behind a <code>zcq1</code> address inside the layer moves only with an ML-DSA-65 signature (FIPS 204), which a quantum computer is not expected to break. Solana itself, the vault and the operator still sign with ed25519, so this protects who can sign inside the layer, not the SOL the vault holds on Solana. That SOL is still in the operator's custody. It does not make anything private.</p></details>
     <details class="l2"><summary>What if the operator stops?</summary><p>Nothing moves in the layer until it is back, and exits wait. Payments made directly on Solana do not depend on it.</p></details>
     <details><summary>Can I receive tokens?</summary><p>SOL only. A one-time address pays its own fee when you collect, and it can only do that with SOL.</p></details>
     <details><summary>What if I lose my wallet?</summary><p>Your private address is rebuilt from your wallet's signature. Without the wallet there is no way to rebuild it, and this site cannot help.</p></details>

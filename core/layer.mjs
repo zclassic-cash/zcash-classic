@@ -7,9 +7,14 @@
 //     pay       a one-time address pays another (signed by its key)
 //     exit      a one-time address asks for its SOL back on Solana (signed by its key)
 //     receipt   the Solana transaction that paid an exit
+// and three more for post-quantum addresses (zcq1…, see quantum.mjs), which only an ML-DSA signature can move:
+//     lock      a one-time address moves SOL to a post-quantum address (signed by the one-time key)
+//     qpay      a post-quantum address pays another one, or a one-time address (signed with ML-DSA)
+//     qexit     a post-quantum address asks for its SOL back on Solana (signed with ML-DSA)
 import { sha256 } from "@noble/hashes/sha2";
-import { base58 } from "@scure/base";
+import { base58, base64 } from "@scure/base";
 import { concat, signWithScalar, publicOf, verify, MEMO_PREFIX } from "./stealth.mjs";
+import * as Q from "./quantum.mjs";
 
 const te = new TextEncoder();
 export const ENTER_PREFIX = "zcd:1:"; // memo of a Solana transfer into the vault
@@ -19,7 +24,7 @@ export const EXIT_FEE = 5000n; // the Solana network fee of the exit transfer, i
 export const MIN_EXIT = 1_000_000n; // 0.001 SOL: what is left must be able to open a new Solana address
 export const MAX_U64 = (1n << 64n) - 1n;
 const HINT_MAX = 240;
-const KINDS = { enter: 1, pay: 2, exit: 3, receipt: 4 };
+const KINDS = { enter: 1, pay: 2, exit: 3, receipt: 4, lock: 5, qpay: 6, qexit: 7 };
 
 export class LayerError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -57,6 +62,17 @@ function hintBytes(hint) {
   return te.encode(hint);
 }
 const withLen = (bytes) => concat(Uint8Array.of(bytes.length & 0xff, bytes.length >> 8), bytes);
+// A post-quantum address, as the 32 bytes it stands for.
+function qkey(text, what) {
+  try { return Q.decodeAddress(text); } catch { return bad("bad-address", what + " is not a post-quantum address."); }
+}
+function bytesOf(text, length, what) {
+  let raw;
+  try { raw = base64.decode(String(text)); } catch { bad("bad-signature", what + " cannot be read."); }
+  if (raw.length !== length) bad("bad-signature", what + " has the wrong length.");
+  return raw;
+}
+const quantum = (tx) => tx.kind === "qpay" || tx.kind === "qexit";
 
 // The layer's name: it is tied to the vault address, so an entry signed for one layer means nothing in another.
 export function chainOf(vaultAddress) {
@@ -73,6 +89,12 @@ export function body(tx) {
     case "pay": return concat(Uint8Array.of(KINDS.pay), key32(tx.from, "The source"), key32(tx.to, "The destination"), u64(amount(tx.lamports)), u64(nonceOf(tx)), withLen(hintBytes(tx.hint)));
     case "exit": return concat(Uint8Array.of(KINDS.exit), key32(tx.from, "The source"), key32(tx.solanaTo, "The Solana address"), u64(amount(tx.lamports)), u64(nonceOf(tx)));
     case "receipt": return concat(Uint8Array.of(KINDS.receipt), key32(tx.exit, "The exit"), sig64(tx.solana, "The Solana transaction"));
+    case "lock": return concat(Uint8Array.of(KINDS.lock), key32(tx.from, "The source"), qkey(tx.to, "The destination"), u64(amount(tx.lamports)), u64(nonceOf(tx)));
+    // A post-quantum address pays either another one (to: zcq1…) or a one-time address (to: a Solana-style address, with its hint).
+    case "qpay": return Q.isAddress(tx.to)
+      ? concat(Uint8Array.of(KINDS.qpay), qkey(tx.from, "The source"), Uint8Array.of(1), qkey(tx.to, "The destination"), u64(amount(tx.lamports)), u64(nonceOf(tx)), withLen(new Uint8Array(0)))
+      : concat(Uint8Array.of(KINDS.qpay), qkey(tx.from, "The source"), Uint8Array.of(0), key32(tx.to, "The destination"), u64(amount(tx.lamports)), u64(nonceOf(tx)), withLen(hintBytes(tx.hint)));
+    case "qexit": return concat(Uint8Array.of(KINDS.qexit), qkey(tx.from, "The source"), key32(tx.solanaTo, "The Solana address"), u64(amount(tx.lamports)), u64(nonceOf(tx)));
     default: return bad("bad-entry", "Unknown kind of entry.");
   }
 }
@@ -80,8 +102,9 @@ function nonceOf(tx) {
   if (!Number.isSafeInteger(tx.nonce) || tx.nonce < 0) bad("bad-nonce", "The counter must be a whole number.");
   return tx.nonce;
 }
-const signed = (tx) => tx.kind === "pay" || tx.kind === "exit";
+const signed = (tx) => tx.kind === "pay" || tx.kind === "exit" || tx.kind === "lock";
 export function idOf(tx) {
+  if (quantum(tx)) return base58.encode(tagged("entry", body(tx), sha256(bytesOf(tx.pub, Q.PUBLIC_KEY_BYTES, "The public key")), sha256(bytesOf(tx.sig, Q.SIGNATURE_BYTES, "The signature"))));
   return base58.encode(tagged("entry", body(tx), signed(tx) ? sig64(tx.sig, "The signature") : new Uint8Array(0)));
 }
 const signBytes = (chain, tx) => concat(te.encode("zcash-classic/layer/sign/v1\0"), key32(chain, "The layer"), body(tx));
@@ -94,6 +117,22 @@ export function signPay({ scalar, to, lamports, nonce, hint = "", chain }) {
 export function signExit({ scalar, solanaTo, lamports, nonce, chain }) {
   const tx = { kind: "exit", from: base58.encode(publicOf(scalar)), solanaTo, lamports: String(lamports), nonce };
   return { ...tx, sig: base58.encode(signWithScalar(signBytes(chain, tx), scalar)) };
+}
+// A one-time address moves SOL behind a post-quantum address.
+export function signLock({ scalar, to, lamports, nonce, chain }) {
+  const tx = { kind: "lock", from: base58.encode(publicOf(scalar)), to, lamports: String(lamports), nonce };
+  return { ...tx, sig: base58.encode(signWithScalar(signBytes(chain, tx), scalar)) };
+}
+// Made in the page with the ML-DSA key of a post-quantum address. The public key travels with the entry:
+// the address is only its hash, so the key is shown the first time it signs and every time after.
+function signQuantum(tx, keys, chain) {
+  return { ...tx, pub: base64.encode(keys.publicKey), sig: base64.encode(Q.sign(signBytes(chain, tx), keys.secretKey)) };
+}
+export function signQuantumPay({ keys, to, lamports, nonce, hint = "", chain }) {
+  return signQuantum({ kind: "qpay", from: keys.address, to, lamports: String(lamports), nonce, ...(Q.isAddress(to) ? {} : { hint }) }, keys, chain);
+}
+export function signQuantumExit({ keys, solanaTo, lamports, nonce, chain }) {
+  return signQuantum({ kind: "qexit", from: keys.address, solanaTo, lamports: String(lamports), nonce }, keys, chain);
 }
 // The memo of the Solana transfer that enters the layer: which one-time address to credit, and the hint to find it.
 export function enterMemo(to, hint = "") {
@@ -110,8 +149,9 @@ export function readEnterMemo(text) {
 /* ── state ────────────────────────────────────────────────────────────── */
 
 export function newState() {
-  return { accounts: new Map(), inside: 0n, exits: new Map(), entered: new Set() };
+  return { accounts: new Map(), quantum: new Map(), inside: 0n, exits: new Map(), entered: new Set() };
 }
+const qaccount = (state, address) => state.quantum.get(address) || { balance: 0n, nonce: 0 };
 const account = (state, address) => state.accounts.get(address) || { balance: 0n, nonce: 0 };
 
 // Applies one entry or throws. Nothing is changed when it throws.
@@ -131,10 +171,37 @@ export function apply(state, tx, chain) {
     state.exits.delete(tx.exit);
     return id;
   }
+  if (quantum(tx)) {
+    // The key shown must be the one the address is the hash of, and its ML-DSA signature must cover this entry.
+    const pub = bytesOf(tx.pub, Q.PUBLIC_KEY_BYTES, "The public key"), value = amount(tx.lamports);
+    if (Q.encodeAddress(Q.idOf(pub)) !== tx.from) bad("bad-signature", "This public key is not the one behind this address.");
+    if (!Q.verify(bytesOf(tx.sig, Q.SIGNATURE_BYTES, "The signature"), signBytes(chain, tx), pub)) bad("bad-signature", "The signature does not match this entry.");
+    const from = qaccount(state, tx.from);
+    if (tx.nonce !== from.nonce) bad("bad-nonce", "The counter of this address is " + from.nonce + ", not " + tx.nonce + ".");
+    if (from.balance < value) bad("not-enough", "This address holds less than that.");
+    if (tx.kind === "qpay") {
+      if (tx.to === tx.from) bad("same-address", "An address cannot pay itself.");
+      state.quantum.set(tx.from, { balance: from.balance - value, nonce: from.nonce + 1 });
+      if (Q.isAddress(tx.to)) { const to = qaccount(state, tx.to); state.quantum.set(tx.to, { balance: to.balance + value, nonce: to.nonce }); }
+      else { const to = account(state, tx.to); state.accounts.set(tx.to, { balance: to.balance + value, nonce: to.nonce }); }
+      return id;
+    }
+    if (value < MIN_EXIT) bad("too-small", "An exit must be at least 0.001 SOL.");
+    state.quantum.set(tx.from, { balance: from.balance - value, nonce: from.nonce + 1 });
+    state.inside -= value;
+    state.exits.set(id, { to: tx.solanaTo, lamports: value });
+    return id;
+  }
   const from = account(state, tx.from), value = amount(tx.lamports);
   if (!verify(sig64(tx.sig, "The signature"), signBytes(chain, tx), key32(tx.from, "The source"))) bad("bad-signature", "The signature does not match this entry.");
   if (tx.nonce !== from.nonce) bad("bad-nonce", "The counter of this address is " + from.nonce + ", not " + tx.nonce + ".");
   if (from.balance < value) bad("not-enough", "This address holds less than that.");
+  if (tx.kind === "lock") {
+    const to = qaccount(state, tx.to);
+    state.accounts.set(tx.from, { balance: from.balance - value, nonce: from.nonce + 1 });
+    state.quantum.set(tx.to, { balance: to.balance + value, nonce: to.nonce });
+    return id;
+  }
   if (tx.kind === "pay") {
     if (tx.to === tx.from) bad("same-address", "An address cannot pay itself.");
     const to = account(state, tx.to);
@@ -153,7 +220,10 @@ export function apply(state, tx, chain) {
 export function stateRoot(state) {
   const rows = [...state.accounts].map(([a, v]) => concat(base58.decode(a), u64(v.balance), u64(v.nonce))).sort(compare);
   const exits = [...state.exits].map(([id, e]) => concat(base58.decode(id), base58.decode(e.to), u64(e.lamports))).sort(compare);
-  return base58.encode(tagged("state", u64(state.inside), u64(rows.length), ...rows, u64(exits.length), ...exits));
+  // Post-quantum addresses are added to the hash only once one exists, so every earlier block keeps its state hash.
+  const q = [...state.quantum].map(([a, v]) => concat(Q.decodeAddress(a), u64(v.balance), u64(v.nonce))).sort(compare);
+  const more = q.length ? [te.encode("quantum"), u64(q.length), ...q] : [];
+  return base58.encode(tagged("state", u64(state.inside), u64(rows.length), ...rows, u64(exits.length), ...exits, ...more));
 }
 function compare(a, b) {
   for (let i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
@@ -198,6 +268,7 @@ export function exportState(state) {
   return {
     inside: state.inside.toString(),
     accounts: Object.fromEntries([...state.accounts].map(([a, v]) => [a, [v.balance.toString(), v.nonce]])),
+    ...(state.quantum.size ? { quantum: Object.fromEntries([...state.quantum].map(([a, v]) => [a, [v.balance.toString(), v.nonce]])) } : {}),
     exits: Object.fromEntries([...state.exits].map(([id, e]) => [id, [e.to, e.lamports.toString()]])),
     entered: [...state.entered],
   };
@@ -206,6 +277,7 @@ export function importState(json) {
   const state = newState();
   state.inside = BigInt(json.inside || "0");
   for (const [a, v] of Object.entries(json.accounts || {})) state.accounts.set(a, { balance: BigInt(v[0]), nonce: v[1] });
+  for (const [a, v] of Object.entries(json.quantum || {})) state.quantum.set(a, { balance: BigInt(v[0]), nonce: v[1] });
   for (const [id, e] of Object.entries(json.exits || {})) state.exits.set(id, { to: e[0], lamports: BigInt(e[1]) });
   for (const s of json.entered || []) state.entered.add(s);
   return state;

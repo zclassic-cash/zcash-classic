@@ -13,6 +13,7 @@
   "dependencies": {
     "@noble/curves": "1.9.7",
     "@noble/hashes": "1.8.0",
+    "@noble/post-quantum": "0.8.1",
     "@scure/base": "1.2.6",
     "@vercel/blob": "2.9.0"
   },

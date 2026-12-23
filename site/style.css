@@ -153,7 +153,15 @@ summary::-webkit-details-marker{display:none}
 .inlayer{margin-top:64px}
 .sub{font:600 24px/1.2 var(--sans);letter-spacing:-.015em;margin-bottom:22px}
 .steps.three{grid-template-columns:repeat(3,1fr)}
-[data-layer="on"] .checks{grid-template-columns:repeat(3,1fr)}
+[data-layer="on"] .checks{grid-template-columns:1fr 1fr}
+[data-layer="on"] .run:nth-child(n+3){border-top:1px solid var(--line)}
+[data-layer="on"] .run:nth-child(odd){border-left:0}
+.tick{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:14px;cursor:pointer;font-size:15.5px;color:var(--cream)}
+.tick input{width:20px;height:20px;min-height:0;padding:0;flex:none;accent-color:var(--amb)}
+#p-quantum form{margin-top:6px}
+#p-quantum textarea{min-height:0}
+#quantum .ledger{margin-top:24px}
+#quantum code,.faq code{font-size:.92em}
 
 /* keys */
 .cards{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line2)}
@@ -321,3 +329,24 @@ summary::-webkit-details-marker{display:none}
   .nav .brand{letter-spacing:.06em}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}.glow{opacity:.6}}
+/* five tabs and one more link in the bar */
+@media (min-width:901px) and (max-width:1240px){
+  [data-layer="on"] .nav{gap:18px}
+  [data-layer="on"] .links{gap:14px;letter-spacing:.05em}
+  [data-layer="on"] .ca span{display:none}
+  [data-layer="on"] .ca{padding-right:0;margin-right:2px}
+}
+@media (max-width:600px){
+  .tabs button{gap:0;padding:0 2px;min-width:0;font-size:10.5px;letter-spacing:.02em}
+  .tabs button b{display:none}
+}
+.nav .brand{white-space:nowrap;flex:none}
+@media (min-width:901px) and (max-width:1070px){
+  [data-layer="on"] .nav{gap:14px}
+  [data-layer="on"] .links{gap:11px;letter-spacing:.02em;font-size:11.5px}
+  [data-layer="on"] .links a[href="docs.html"]{display:none}
+  [data-layer="on"] .wal{margin-left:4px;padding:0 10px}
+}
+@media (max-width:520px){
+  .run .btn{width:100%;height:auto;min-height:48px;padding-block:10px;white-space:normal;line-height:1.3;text-align:center}
+}

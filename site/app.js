@@ -1,5 +1,5 @@
 // Zcash Classic · the page. Keys live in this tab's memory and nowhere else.
-import { Z, T, L } from "./assets/engine.js";
+import { Z, T, L, Q } from "./assets/engine.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -12,7 +12,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // A public address that holds SOL, used only as the payer of simulations. Nothing is ever signed for it.
 const SIM_PAYER = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 
-const state = { wallets: [], wallet: null, account: null, keys: null, found: [], busy: false };
+const state = { wallets: [], wallet: null, account: null, keys: null, q: null, found: [], busy: false };
 const layer = { on: document.documentElement.dataset.layer === "on", info: null, chain: null, state: null, head: null, blocks: [], mine: [], scanned: 0, scannedFor: null };
 
 /* ── talking to Solana, through the site's narrow relay ── */
@@ -486,6 +486,9 @@ function entryLine(tx) {
   if (tx.kind === "enter") return ["Enter", amount, "Solana " + onSolana("tx", tx.solana, short(tx.solana, 6)) + " → " + esc(short(tx.to, 6))];
   if (tx.kind === "pay") return ["Pay", amount, esc(short(tx.from, 6)) + " → " + esc(short(tx.to, 6))];
   if (tx.kind === "exit") return ["Exit", amount, esc(short(tx.from, 6)) + " → Solana " + onSolana("account", tx.solanaTo, short(tx.solanaTo, 6))];
+  if (tx.kind === "lock") return ["Lock", amount, esc(short(tx.from, 6)) + " → " + esc(short(tx.to, 6)) + " · behind a post-quantum address"];
+  if (tx.kind === "qpay") return ["Q-pay", amount, esc(short(tx.from, 6)) + " → " + esc(short(tx.to, 6)) + " · ML-DSA signature"];
+  if (tx.kind === "qexit") return ["Q-exit", amount, esc(short(tx.from, 6)) + " → Solana " + onSolana("account", tx.solanaTo, short(tx.solanaTo, 6)) + " · ML-DSA signature"];
   return ["Receipt", "", "exit " + esc(short(tx.exit, 6)) + " paid on Solana " + onSolana("tx", tx.solana, short(tx.solana, 6))];
 }
 function paintLayer() {
@@ -501,6 +504,7 @@ function paintLayer() {
   $("#ly-anchor-s").innerHTML = i.anchor ? "Its hash is in " + onSolana("tx", i.anchor.signature, short(i.anchor.signature, 6)) + ", " + ago(i.anchor.time) + "." : "A block's hash goes on Solana after it is sealed.";
   $("#ly-live").textContent = "Checked in this tab up to #" + layer.head.height;
   if (state.keys) $("#tx-bal").textContent = T.lamportsToSol(layerBalance()) + " SOL at your address"; else $("#tx-bal").textContent = "No fee, no minimum";
+  paintQuantum();
   if (layer.head.height === paintedHead) return;
   const box = $("#ly-blocks"), open = new Set($$("details[open]", box).map((d) => d.dataset.h));
   const rows = layer.blocks.slice(-10).reverse();
@@ -605,6 +609,7 @@ $("#ck-replay").addEventListener("click", async (e) => {
     log(head.hash === claimed.hash, "Same head as the operator claims <small>#" + head.height + " " + esc(short(head.hash, 6)) + "</small>");
     let sum = 0n, leaving = 0n;
     for (const a of st.accounts.values()) sum += a.balance;
+    for (const a of st.quantum.values()) sum += a.balance;
     for (const x of st.exits.values()) leaving += x.lamports;
     log(sum === st.inside, "The balances add up to " + T.lamportsToSol(st.inside) + " SOL inside");
     if (simulated()) log(true, "<small>Local test: Solana is simulated on this machine, so the vault and the anchors are not checked on mainnet.</small>");
@@ -619,6 +624,143 @@ $("#ck-replay").addEventListener("click", async (e) => {
 refreshLayer().catch(() => {}).finally(paintHints);
 setInterval(() => { if (!document.hidden && layer.on) refreshLayer().catch(() => {}); }, 8000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshLayer().catch(() => {}); });
+
+/* ── post-quantum addresses: SOL inside the layer that only an ML-DSA signature can move ── */
+const qAccount = () => (state.q && layer.state?.quantum.get(state.q.address)) || { balance: 0n, nonce: 0 };
+function paintQuantum() {
+  const i = layer.info;
+  if (i?.quantum && i.quantum.addresses > 0) {
+    $("#qf-t").textContent = "Behind these addresses";
+    $("#qf-sol").textContent = T.lamportsToSol(BigInt(i.quantum.lamports)) + " SOL";
+    $("#qf-n").textContent = "On " + i.quantum.addresses + " address" + (i.quantum.addresses === 1 ? "" : "es") + ", read from the layer just now.";
+  }
+  const k = state.q;
+  $("#q-closed").hidden = !!k;
+  $("#q-open-box").hidden = !k;
+  if (!k) return;
+  $("#q-address").textContent = k.address;
+  $("#q-secret").textContent = k.code;
+  $("#q-bal").textContent = T.lamportsToSol(qAccount().balance) + " SOL behind it";
+  $("#q-in-hint").textContent = !state.keys || state.keys.s === undefined ? "Open your private address in the Receive tab first: the SOL comes from it." : "Your private address holds " + T.lamportsToSol(layerBalance()) + " SOL in the layer. One of its one-time keys signs the move; after that, only the ML-DSA key can.";
+  $("#q-in-send").disabled = !$("#q-saved").checked;
+}
+function openQuantum(k, fresh) {
+  state.q = k;
+  $("#q-saved").checked = !fresh;
+  $("#q-more").open = fresh;
+  paintQuantum();
+  refreshLayer().catch(() => {});
+}
+$("#q-new").addEventListener("click", () => {
+  openQuantum(Q.create(), true);
+  say($("#q-msg"), "A new address was made in this tab. Save its recovery code now: it is the only way back to it.");
+});
+$("#q-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  try { openQuantum(Q.fromCode($("#q-code").value), false); $("#q-code").value = ""; say($("#q-msg"), "Open. This tab now holds the key of this address.", "ok"); }
+  catch (err) { say($("#q-msg"), esc(err.message), "bad"); }
+});
+$("#q-saved").addEventListener("change", paintQuantum);
+$("#q-lock").addEventListener("click", () => { state.q = null; paintQuantum(); say($("#q-msg"), "Locked. The key was forgotten by this tab."); });
+$("#q-in").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("#q-msg"), btn = $("#q-in-send");
+  let lamports;
+  try {
+    lamports = T.solToLamports($("#q-in-amount").value);
+    if (lamports <= 0n) throw new Error("Enter an amount above zero.");
+    fieldError("q-in-amount", "");
+  } catch (err) { fieldError("q-in-amount", err.message); $("#q-in-amount").focus(); return; }
+  if (!state.keys || state.keys.s === undefined) { say(msg, "Open your private address first, in the Receive tab: the SOL comes from it."); return; }
+  btn.disabled = true;
+  try {
+    say(msg, "Reading the layer…");
+    await refreshLayer();
+    if (layerBalance() < lamports) throw new Error("Your private address holds " + T.lamportsToSol(layerBalance()) + " SOL in the layer. Move more in from the Enter tab.");
+    let left = lamports, last;
+    for (const m of layer.mine.filter((x) => x.balance > 0n).sort((a, b) => (a.balance < b.balance ? 1 : -1))) {
+      if (left <= 0n) break;
+      const part = m.balance < left ? m.balance : left;
+      last = await layerSubmit(L.signLock({ scalar: Z.oneTimeScalar(state.keys.s, m.tweak), to: state.q.address, lamports: part, nonce: m.nonce, chain: layer.chain }));
+      left -= part;
+    }
+    await refreshLayer();
+    say(msg, T.lamportsToSol(lamports) + " SOL is now behind your post-quantum address, sealed in block #" + last.height + ". From here only its ML-DSA key can move it.", "ok");
+    $("#q-in").reset();
+  } catch (err) { say(msg, esc(explain(err)), "bad"); }
+  finally { paintQuantum(); }
+});
+$("#q-out").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("#q-msg"), btn = $("#q-send"), to = $("#q-to").value.trim();
+  let kind = "", lamports = 0n, ok = true;
+  if (Q.isAddress(to)) kind = "quantum";
+  else { try { Z.decodeAddress(to); kind = "private"; } catch { try { T.toKey(to); kind = "solana"; } catch {} } }
+  ok = fieldError("q-to", !kind ? "Paste a post-quantum address (zcq1…), a private address (zcc1…) or a Solana address." : to === state.q.address ? "This is the address you are sending from." : "");
+  try {
+    lamports = T.solToLamports($("#q-amount").value);
+    if (lamports <= 0n) throw new Error("Enter an amount above zero.");
+    if (kind === "solana" && lamports < L.MIN_EXIT) throw new Error("An exit must be at least 0.001 SOL.");
+    fieldError("q-amount", "");
+  } catch (err) { ok = fieldError("q-amount", err.message) && ok; }
+  if (!ok) { ($('[aria-invalid="true"]', $("#q-out")) || btn).focus(); return; }
+  btn.disabled = true;
+  try {
+    say(msg, "Reading the layer…");
+    await refreshLayer();
+    const a = qAccount();
+    if (a.balance < lamports) throw new Error("This address holds " + T.lamportsToSol(a.balance) + " SOL.");
+    say(msg, "Signing with ML-DSA-65…");
+    await wait(30);
+    if (kind === "solana") {
+      const out = await layerSubmit(L.signQuantumExit({ keys: state.q, solanaTo: Z.base58.encode(T.toKey(to)), lamports, nonce: a.nonce, chain: layer.chain }));
+      const text = "Exit signed with ML-DSA-65: " + T.lamportsToSol(lamports - L.EXIT_FEE) + " SOL on its way to Solana.";
+      say(msg, "<span>" + text + " Sealed in block #" + out.height + '; the vault pays it within about a minute.</span><div class="bar"><i></i></div>');
+      $("#q-out").reset(); paintQuantum();
+      await watchExits([{ id: out.id, height: out.height }], msg, text);
+    } else {
+      let dest = to, hint = "";
+      if (kind === "private") { const p = await Z.preparePayment(to); dest = p.oneTimeAddress; hint = p.memo; }
+      const out = await layerSubmit(L.signQuantumPay({ keys: state.q, to: dest, lamports, nonce: a.nonce, hint, chain: layer.chain }));
+      await refreshLayer();
+      say(msg, "Sent. " + T.lamportsToSol(lamports) + " SOL moved inside the layer under an ML-DSA signature, sealed in block #" + out.height + ". No fee.", "ok");
+      $("#q-out").reset();
+    }
+  } catch (err) { say(msg, esc(explain(err)), "bad"); }
+  finally { btn.disabled = false; paintQuantum(); }
+});
+$("#ck-quantum").addEventListener("click", async (e) => {
+  const b = e.currentTarget, log = logger($("#ck-quantum-log"));
+  b.disabled = true;
+  await wait(20);
+  try {
+    let t = performance.now();
+    const me = Q.create(), other = Q.create();
+    log(true, "Made two ML-DSA-65 keys <small>" + Math.round(performance.now() - t) + " ms · public key " + me.publicKey.length.toLocaleString("en-US") + " bytes</small>");
+    log(Q.fromCode(me.code).address === me.address, "The address is the hash of the key, and the recovery code rebuilds it <small>" + esc(short(me.address, 8)) + "</small>");
+    // A small ledger kept in this tab, run by the same rules as the layer: an entry, then SOL goes behind the address.
+    const chain = layer.info?.chain || L.chainOf(Z.REGISTRY_ADDRESS), st = L.newState();
+    const user = Z.randomKeys(), p = await Z.preparePayment(user.address), hit = await Z.readPayment(p.memo, user), scalar = Z.oneTimeScalar(user.s, hit.tweak);
+    L.apply(st, { kind: "enter", solana: Z.base58.encode(crypto.getRandomValues(new Uint8Array(64))), to: p.oneTimeAddress, lamports: "50000000", hint: p.memo }, chain);
+    L.apply(st, L.signLock({ scalar, to: me.address, lamports: 50_000_000n, nonce: 0, chain }), chain);
+    log(st.quantum.get(me.address).balance === 50_000_000n, "On a test ledger in this tab, 0.05 SOL went behind that address");
+    t = performance.now();
+    const pay = L.signQuantumPay({ keys: me, to: other.address, lamports: 20_000_000n, nonce: 0, chain });
+    const ms = Math.round(performance.now() - t), raw = Uint8Array.from(atob(pay.sig), (c) => c.charCodeAt(0));
+    L.apply(st, pay, chain);
+    log(st.quantum.get(other.address).balance === 20_000_000n, "It signed a payment and the rules took it <small>signature " + raw.length.toLocaleString("en-US") + " bytes · " + ms + " ms</small>");
+    const refused = (tx) => { try { L.apply(st, tx, chain); return ""; } catch (x) { return x.code; } };
+    const next = L.signQuantumPay({ keys: me, to: other.address, lamports: 1000n, nonce: 1, chain });
+    const bent = Uint8Array.from(atob(next.sig), (c) => c.charCodeAt(0)); bent[40] ^= 1;
+    log(refused({ ...next, sig: btoa(String.fromCharCode(...bent)) }) === "bad-signature", "With one bit of the signature flipped, the rules refuse it");
+    log(refused({ ...next, lamports: "30000000" }) === "bad-signature", "With the amount changed after signing, they refuse it");
+    log(refused(L.signQuantumPay({ keys: { ...other, address: me.address }, to: other.address, lamports: 1000n, nonce: 1, chain })) === "bad-signature", "Another ML-DSA key cannot sign for this address");
+    log(refused({ ...L.signPay({ scalar, to: p.oneTimeAddress, lamports: 1000n, nonce: 1, chain }), from: me.address }) === "bad-address", "The ed25519 key that moved the SOL in cannot move it out");
+    log(st.quantum.get(me.address).balance === 30_000_000n, "<small>The address still holds 0.03 SOL on the test ledger. Nothing was sent anywhere.</small>");
+  } catch (err) { log(false, esc(err.message || String(err))); }
+  b.disabled = false;
+});
+paintQuantum();
 
 /* ── facts, links, menu ── */
 $("#f-reg").textContent = Z.REGISTRY_ADDRESS;

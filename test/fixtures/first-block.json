@@ -1,0 +1,19 @@
+{
+ "chain": "BxPmD21FcfuKehRMb3sZdq5Kz547LKr8PuBTEA6j5L2e",
+ "block": {
+  "height": 1,
+  "prev": "BxPmD21FcfuKehRMb3sZdq5Kz547LKr8PuBTEA6j5L2e",
+  "time": 1798032602,
+  "entries": [
+   {
+    "kind": "enter",
+    "solana": "5oumi4cQBbqFzBm2e8TnKGpMPgFE9mSW2jBzXKjKv1rWizppjexCaZw3pu3PQ4Y1kb6XYeNNEXRqas4LhPz1Hg9M",
+    "to": "4MnTe545355jy5pDKZc2ZqyQX9XR5y2sMBFJbHFxSUZj",
+    "lamports": "20000000",
+    "hint": "zcc:1:EtWe5dE34QU_793L2w1xdemifR1_AAmyWzP7OURSB2sr6sJATw0z-krX0Wr0e9wrtujqezR7ZM1Eu3-dpkNgmYxrsZvJWDa6t9o876X7U66QEzW5VndhHMSlSNcwmsHad3ncu7m2HYtmnRvknzFwQvfovJORovV_9CKuqb5DX8hWLlnrRY4lS5QCNvFCyiM7wA"
+   }
+  ],
+  "state": "71Eugr3VGDDSPgk7gB7Be2vcA3b8rvArqD9SxBhVHfLq",
+  "hash": "72UShz2drJmBZda4bkRJvgGZzPr4Kumsg4tKL3eRsiWB"
+ }
+}

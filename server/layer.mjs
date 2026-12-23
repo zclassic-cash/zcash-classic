@@ -7,6 +7,7 @@ import { base58 } from "@scure/base";
 import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import * as L from "../core/layer.mjs";
+import * as Q from "../core/quantum.mjs";
 import * as T from "../core/tx.mjs";
 import { concat } from "../core/stealth.mjs";
 
@@ -186,10 +187,16 @@ export function createLayer({ store, solana, keys, mode = "open", now = () => Da
   }
 
   async function submit(tx) {
-    if (!tx || (tx.kind !== "pay" && tx.kind !== "exit")) throw new L.LayerError("bad-entry", "Only pay and exit entries can be sent to the layer.");
-    const clean = tx.kind === "pay"
-      ? { kind: "pay", from: tx.from, to: tx.to, lamports: tx.lamports, nonce: tx.nonce, hint: tx.hint || "", sig: tx.sig }
-      : { kind: "exit", from: tx.from, solanaTo: tx.solanaTo, lamports: tx.lamports, nonce: tx.nonce, sig: tx.sig };
+    // Only what a holder can sign is taken from outside. An enter comes from Solana, a receipt from the operator.
+    const SHAPES = {
+      pay: (t) => ({ kind: "pay", from: t.from, to: t.to, lamports: t.lamports, nonce: t.nonce, hint: t.hint || "", sig: t.sig }),
+      exit: (t) => ({ kind: "exit", from: t.from, solanaTo: t.solanaTo, lamports: t.lamports, nonce: t.nonce, sig: t.sig }),
+      lock: (t) => ({ kind: "lock", from: t.from, to: t.to, lamports: t.lamports, nonce: t.nonce, sig: t.sig }),
+      qpay: (t) => ({ kind: "qpay", from: t.from, to: t.to, lamports: t.lamports, nonce: t.nonce, ...(t.hint ? { hint: t.hint } : {}), pub: t.pub, sig: t.sig }),
+      qexit: (t) => ({ kind: "qexit", from: t.from, solanaTo: t.solanaTo, lamports: t.lamports, nonce: t.nonce, pub: t.pub, sig: t.sig }),
+    };
+    if (!tx || !Object.hasOwn(SHAPES, tx.kind)) throw new L.LayerError("bad-entry", "Only pay, exit, lock, qpay and qexit entries can be sent to the layer.");
+    const clean = SHAPES[tx.kind](tx);
     const block = await commit(() => [clean]);
     return { id: L.idOf(clean), height: block.height, hash: block.hash };
   }
@@ -280,12 +287,16 @@ export function createLayer({ store, solana, keys, mode = "open", now = () => Da
     let leaving = 0n, funded = 0;
     for (const e of state.exits.values()) leaving += e.lamports;
     for (const a of state.accounts.values()) if (a.balance > 0n) funded++;
+    let behind = 0n, qfunded = 0;
+    for (const a of state.quantum.values()) if (a.balance > 0n) { behind += a.balance; qfunded++; }
     // A value that could not be read, or that does not exist yet, is left out: nothing here is ever empty.
     return {
       open: true, mode, chain, vault, anchorPayer: keys.anchor.address,
-      custody: { kind: "custodial", vault: "an ordinary Solana wallet", operators: 1, operatorCan: ["seal or refuse an entry", "delay or withhold an exit"], operatorCannot: ["forge a pay entry", "forge an exit entry", "credit an address without a Solana transfer into the vault"] },
+      custody: { kind: "custodial", vault: "an ordinary Solana wallet", operators: 1, operatorCan: ["seal or refuse an entry", "delay or withhold an exit"], operatorCannot: ["forge a pay entry", "forge an exit entry", "forge an entry of a post-quantum address", "credit an address without a Solana transfer into the vault"] },
       height: head.height, hash: head.hash, ...(head.time ? { time: head.time } : {}), addresses: funded,
       inside: state.inside.toString(), leaving: { count: state.exits.size, lamports: leaving.toString() },
+      // Post-quantum addresses: SOL inside the layer that only an ML-DSA signature can move. Part of `inside`, not on top of it.
+      quantum: { scheme: Q.SCHEME, standard: Q.STANDARD, addresses: qfunded, lamports: behind.toString() },
       ...(heldCache.value !== null ? { heldOnSolana: heldCache.value } : {}),
       // What the layer owes (balances inside plus exits not yet paid) against what the vault holds on Solana. Anyone can redo this sum.
       ...(heldCache.value !== null ? { solvency: { owed: (state.inside + leaving).toString(), held: heldCache.value, covered: BigInt(heldCache.value) >= state.inside + leaving, checkYourself: "replay /api/layer/blocks, then read the vault's balance on Solana" } } : {}),

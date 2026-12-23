@@ -19,6 +19,8 @@ The sender and the amount stay public. What is hidden is who received the paymen
 
     core/stealth.mjs   keys, addresses, one-time addresses, notes, scalar signatures
     core/tx.mjs        a small Solana transaction writer (payment, collection)
+    core/layer.mjs     the layer's rules: entries, state, blocks
+    core/quantum.mjs   post-quantum addresses: ML-DSA-65 keys, addresses, signatures
     server/app.mjs     /api/health, /api/feed, /api/rpc (a narrow relay); holds no user key
     site/              the page; assets/engine.js is core/ packed into one file
     test/              node --test test/
@@ -72,6 +74,23 @@ The rules are in `core/layer.mjs` (the same file runs in the page and on the ser
 - **Exit**: an entry signed by a one-time address asks for its SOL back on Solana. The operator pays it from the
   vault with one transaction (memo `zcw:1:<exit id>`), then seals a receipt.
 - Each block hash is written on Solana (memo `zcb:1:<height>:<hash>`).
+
+### Post-quantum addresses
+
+Inside the layer, SOL can sit behind an address that only a post-quantum signature can move (`core/quantum.mjs`).
+The scheme is ML-DSA-65 (FIPS 204), from `@noble/post-quantum`: a 1,952-byte public key, a 3,309-byte signature.
+
+    seed          = 32 random bytes made in the page; the recovery code (zcqkey1…) is these bytes
+    (pk, sk)      = ML-DSA-65.keygen(SHA-256(tag ‖ seed))
+    address zcq1… = bech32m(SHA-256(tag ‖ pk))
+
+- **lock**: a one-time address moves SOL to a `zcq1` address (signed by the one-time key).
+- **qpay**: a `zcq1` address pays another one, or a one-time address (signed with ML-DSA, the public key travels with the entry).
+- **qexit**: a `zcq1` address asks for its SOL back on Solana (signed with ML-DSA).
+
+The rules check that the key hashes to the address, then the signature; every replay does it again.
+What it does not cover: Solana, the vault, the operator and one-time addresses sign with ed25519; the SOL is still
+in the operator's custody; a `zcq1` address is fixed and public, so it hides nothing.
 
 **The layer is custodial.** What it asks you to trust: one operator seals the blocks and holds the key of the vault, an ordinary Solana wallet. It cannot forge a `pay`
 or an `exit`; nothing on Solana forces it to pay an exit. Every block is public, and the page replays them all

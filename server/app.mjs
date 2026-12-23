@@ -8,6 +8,7 @@
 // It talks to more than one Solana node: when one is busy or silent, the next one is asked.
 import { REGISTRY_ADDRESS, MEMO_PREFIX, NOTE_MAX, HRP, VIEW_HRP, VERSION, memosIn, decodeAddress, decodeViewKey, base58 } from "../core/stealth.mjs";
 import { RENT_FLOOR, FEE } from "../core/tx.mjs";
+import * as Q from "../core/quantum.mjs";
 
 export const PRODUCT = "Zcash Classic";
 export const NODES = ["https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"];
@@ -130,6 +131,7 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
     if (!text) return fail(400, "bad-address", "Give ?value= an address (" + HRP + "1…) or a viewing key (" + VIEW_HRP + "1…).", OPEN);
     if (text.length > 400) return fail(400, "bad-address", "That is too long to be an address.", OPEN);
     try {
+      if (layer && Q.isAddress(text.toLowerCase())) return json(200, { kind: "post-quantum address", valid: true, scheme: Q.SCHEME, standard: Q.STANDARD, where: "inside the layer", note: "The hash of an ML-DSA public key. SOL behind it in the layer moves only with an ML-DSA signature. It is a fixed, public address." }, OPEN);
       if (text.toLowerCase().startsWith(VIEW_HRP + "1")) {
         const k = decodeViewKey(text);
         return json(200, { kind: "viewing key", valid: true, canFindPayments: true, canSpend: false, spendPublicKey: base58.encode(k.S), note: "Whoever holds this key can list the payments of this address. It cannot move them." }, OPEN);
@@ -159,7 +161,7 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
         ...(layer ? {
           "/api/layer": { get: { summary: "The layer's head: height, block hash, what is inside, what the vault holds on Solana.", responses: ok("JSON") } },
           "/api/layer/blocks": { get: { summary: "Blocks, oldest first.", parameters: [{ name: "from", in: "query", schema: { type: "integer", minimum: 1 } }, { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 200 } }], responses: ok("JSON") } },
-          "/api/layer/entries": { post: { summary: "One signed entry (pay or exit).", responses: ok("JSON") } },
+          "/api/layer/entries": { post: { summary: "One signed entry: pay, exit or lock (signed by a one-time key), qpay or qexit (signed with ML-DSA-65 by a post-quantum address).", responses: ok("JSON") } },
         } : {}),
       },
     };
@@ -181,7 +183,7 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
         return json(200, {
           product: PRODUCT,
           summary: layer
-            ? "A layer 2 on Solana for private payments: a second ledger whose block hashes are written on Solana. It is custodial: one operator seals the blocks and holds the key of the vault. Payments made directly on Solana need no operator and no custody."
+            ? "A layer 2 on Solana for private payments: a second ledger whose block hashes are written on Solana. It is custodial: one operator seals the blocks and holds the key of the vault. Inside the layer, SOL behind a post-quantum address (zcq1…) moves only with an ML-DSA-65 signature; Solana, the vault and the operator sign with ed25519. Payments made directly on Solana need no operator and no custody."
             : "Private addresses on Solana. One address to publish; each payment lands on a one-time Solana address that only the recipient's key can find and spend.",
           network, registry: REGISTRY_ADDRESS,
           ...(solana ? { solana } : {}),
@@ -197,6 +199,12 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
           visibleOnChain: ["sender", "amount", "time", "one-time address"], notVisibleOnChain: ["recipient's address", "recipient's wallet", "note"],
           independent: "Not affiliated with Zcash, Electric Coin Co. or Zclassic.",
           ...(layer ? { layer: { open: true, vault: layer.vault, chain: layer.chain, status: "/api/layer" } } : {}),
+          // What is post-quantum, and what is not.
+          ...(layer ? { postQuantum: {
+            scheme: Q.SCHEME, standard: Q.STANDARD, publicKeyBytes: Q.PUBLIC_KEY_BYTES, signatureBytes: Q.SIGNATURE_BYTES, address: "zcq1…",
+            covers: "SOL behind a post-quantum address inside the layer: every entry that moves it carries an ML-DSA signature, checked by the operator and by every replay",
+            doesNotCover: ["Solana transactions (ed25519)", "the vault and the operator's keys (ed25519)", "one-time addresses (ed25519)", "privacy: a post-quantum address is public and reused"],
+          } } : {}),
           routes: Object.keys(ROUTES).filter((r) => (layer ? !r.includes("/dev/") && !r.endsWith("/tick") : !r.startsWith("/api/layer"))),
           relay: { methods: ALLOWED, perMinute: LIMITS.rpc, sendsPerMinute: LIMITS.send },
           docs: site + "/docs", source: site + "/source/", openapi: site + "/api/openapi.json",

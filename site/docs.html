@@ -54,19 +54,38 @@ P   = S + H(ss)·G</pre>
 <div class="l2">
 <h2>The layer</h2>
 <p>The layer is a second ledger on top of Solana. SOL is held in a vault address on Solana; the layer records which one-time address holds how much. Paying inside the layer moves nothing on Solana, so it costs nothing and has no minimum.</p>
-<p>A block holds entries of four kinds:</p>
+<p>A block holds entries of seven kinds. The last three belong to post-quantum addresses, described below:</p>
 <table>
 <tr><th>Entry</th><th>What it does</th><th>Who makes it</th></tr>
 <tr><td><code>enter</code></td><td>Credits a one-time address with the SOL a Solana transfer added to the vault.</td><td>The operator, from a finalized Solana transaction whose memo is <code>zcd:1:&lt;one-time address&gt;:&lt;hint&gt;</code></td></tr>
 <tr><td><code>pay</code></td><td>Moves lamports from one one-time address to another, with a hint for the recipient.</td><td>The key of the paying address</td></tr>
 <tr><td><code>exit</code></td><td>Takes lamports out of the layer, to be paid to a Solana address.</td><td>The key of the exiting address</td></tr>
 <tr><td><code>receipt</code></td><td>Names the Solana transaction that paid an exit. Its memo is <code>zcw:1:&lt;exit id&gt;</code>.</td><td>The operator</td></tr>
+<tr><td><code>lock</code></td><td>Moves lamports from a one-time address to a post-quantum address.</td><td>The key of the one-time address</td></tr>
+<tr><td><code>qpay</code></td><td>Moves lamports from a post-quantum address to another one, or to a one-time address (with a hint).</td><td>The ML-DSA key of the paying address</td></tr>
+<tr><td><code>qexit</code></td><td>Takes lamports out of a post-quantum address, to be paid to a Solana address.</td><td>The ML-DSA key of the exiting address</td></tr>
 </table>
 <p><code>pay</code> and <code>exit</code> are signed with the one-time key <code>p = s + H(ss)</code>, over the layer's name and the entry's bytes. Each address has a counter that goes up by one with every entry it signs, so an entry cannot be used twice. The layer's name is a hash of the vault address, so an entry cannot be carried to another layer.</p>
 <pre>state hash = SHA-256(SOL inside ‖ every address, balance and counter, sorted ‖ every exit not paid yet)
 block hash = SHA-256(layer ‖ height ‖ previous block hash ‖ time ‖ hash of the entries ‖ state hash)</pre>
 <p>After a block is sealed, the operator writes <code>zcb:1:&lt;height&gt;:&lt;block hash&gt;</code> in a Solana memo. Since each block names the one before it, one memo covers every earlier block.</p>
 <p>Anyone can download the blocks and apply the rules from the first one: a block whose entries do not produce the state it claims is refused. The page does this before it shows you a balance, and never asks the server which addresses are yours.</p>
+<h2 id="post-quantum">Post-quantum addresses</h2>
+<p>Inside the layer, SOL can sit behind an address that only a post-quantum signature can move. The scheme is ML-DSA-65, the lattice signature standardized by NIST as FIPS 204: a public key of 1,952 bytes, a signature of 3,309 bytes.</p>
+<pre>seed          = 32 random bytes, made in the page         (the recovery code, zcqkey1…, is these bytes)
+(pk, sk)      = ML-DSA-65.keygen(SHA-256("zcash-classic/quantum/seed/v1" ‖ seed))
+address zcq1… = bech32m(SHA-256("zcash-classic/quantum/address/v1" ‖ pk))</pre>
+<p>The key does not come from the wallet's signature: a wallet signs with ed25519, and a key derived from it would be no stronger. It comes from 32 random bytes that only the page sees. The recovery code is those bytes: whoever has it holds the address, and without it nobody does.</p>
+<p>A <code>lock</code> entry moves SOL from a one-time address to a <code>zcq1</code> address. From then on only <code>qpay</code> and <code>qexit</code> can move it. Each carries the full public key and an ML-DSA signature over the layer's name and the entry's bytes; the rules check that the key hashes to the address, then check the signature. The operator does this before sealing, and every replay does it again. Each address has a counter, as one-time addresses do.</p>
+<p>Once a post-quantum address exists, the state hash also covers every such address with its balance and counter. Blocks sealed before the first one keep the hash they had.</p>
+<p>What this covers and what it does not:</p>
+<ul>
+<li>It covers one thing: nobody can sign for a <code>zcq1</code> address without its ML-DSA key, the operator included.</li>
+<li>Solana itself, the vault, the operator's keys and one-time addresses sign with ed25519. Entering and exiting are ordinary Solana transfers.</li>
+<li>The SOL is still in the vault, an ed25519 wallet on Solana, in the operator's custody. This protects who can sign inside the layer, not the SOL the vault holds.</li>
+<li>A <code>zcq1</code> address is fixed and public. It does not hide who is paid; use a <code>zcc1</code> address for that.</li>
+<li>The page keeps the recovery code in the tab's memory only. Save it before moving anything.</li>
+</ul>
 <h2>What the layer asks you to trust</h2>
 <ul>
 <li>One operator seals the blocks. It cannot forge a <code>pay</code> or an <code>exit</code>, but it can refuse to seal yours, or stop.</li>
@@ -79,7 +98,7 @@ block hash = SHA-256(layer ‖ height ‖ previous block hash ‖ time ‖ hash 
 <tr><th>Route</th><th>What it returns</th></tr>
 <tr><td><code>GET /api/layer</code></td><td>The head of the layer, the vault address, what is inside, what the vault holds, the last block written on Solana.</td></tr>
 <tr><td><code>GET /api/layer/blocks?from=&amp;limit=</code></td><td>Blocks with their entries, 200 at most per call.</td></tr>
-<tr><td><code>POST /api/layer/entries</code></td><td>Takes one signed <code>pay</code> or <code>exit</code> and seals it in a block.</td></tr>
+<tr><td><code>POST /api/layer/entries</code></td><td>Takes one signed <code>pay</code>, <code>exit</code>, <code>lock</code>, <code>qpay</code> or <code>qexit</code> and seals it in a block.</td></tr>
 </table>
 </div>
 
