@@ -1,0 +1,33 @@
+# Zcash Classic
+
+Private addresses on Solana. One address to publish (it starts with zcc1); every payment sent to it lands on a
+one-time Solana address that only the recipient's key can find and spend. No protocol fee. The site's server holds
+no key and no funds.
+
+Site: %%SITE%%
+Docs: %%SITE%%/docs
+Source: %%SITE%%/source/
+X: https://x.com/Zclassic_cash
+API description: %%SITE%%/api/openapi.json
+
+## What is public and what is not
+
+Anyone can see: who paid, how much, when, and the one-time address.
+Nobody can see without the recipient's viewing key: the recipient's published address, the recipient's wallet, the note.
+This is not zk-SNARK shielding. Amounts are visible.
+
+## API (JSON, no key)
+
+GET  %%SITE%%/api/health                   what this is, constants, routes, the latest Solana slot read
+GET  %%SITE%%/api/feed?limit=&before=      payment memos listed at the registry address, newest first
+GET  %%SITE%%/api/payment?signature=       is this Solana transaction a payment made with this protocol?
+GET  %%SITE%%/api/address?value=           reads an address (zcc1…) or a viewing key (zccview1…)
+POST %%SITE%%/api/rpc                      one JSON-RPC call to Solana, from a short list of methods
+GET  %%SITE%%/api/openapi.json
+
+Registry address (listed read-only on every payment, nobody holds its key): 7vUkugFWjkzvcR4B7cjck1XQ6eqLDPGwouquLgjUpaSK
+Smallest payment: 0.00089088 SOL (Solana's rent floor for a new account).
+
+## Independence
+
+Independent project. Not affiliated with Zcash, Electric Coin Co. or Zclassic.

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zcash Classic · Get paid on Solana without exposing your wallet</title>
+<meta name="description" content="Post one address. Every payment lands on a fresh Solana address that only your key can find and spend. A layer 2 on Solana for private payments. No protocol fee.">
+<meta property="og:title" content="Zcash Classic">
+<meta property="og:description" content="Get paid on Solana without exposing your wallet. One address to post, a fresh one for every payment.">
+<meta property="og:image" content="assets/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0C0B09">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/hero.webp" imagesrcset="assets/hero-1280.webp 1280w, assets/hero.webp 2560w, assets/hero-3840.webp 3840w" imagesizes="(max-width:900px) 200vw, 112vw">
+<script>document.documentElement.dataset.layer=(function(){try{return localStorage.getItem("zcc.layer")==="on"}catch(e){return false}})()?"on":"off"</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#address">Skip to the app</a>
+
+<header class="hero" id="top">
+  <img class="bg" src="assets/hero.webp" srcset="assets/hero-1280.webp 1280w, assets/hero.webp 2560w, assets/hero-3840.webp 3840w" sizes="(max-width:900px) 200vw, 112vw" alt="" width="2560" height="1448">
+  <div class="glow" aria-hidden="true"></div>
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="#top"><img src="assets/logo.png" alt="" width="180" height="120">Zcash Classic</a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+    <div class="links" id="links">
+      <a href="#address">Address</a><a class="l2" href="#layer">Layer</a><a href="#keys">Keys</a><a href="#mechanism">Mechanism</a><a href="docs.html">Docs</a>
+    </div>
+    <div class="soc">
+      <button class="ca" type="button" hidden aria-label="Copy the token address"><b>CA</b><span></span></button>
+      <a class="ic" data-link="x" href="#" aria-label="Zcash Classic on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+      <a class="ic" data-link="github" href="#" aria-label="Zcash Classic on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <button class="wal" type="button" data-wallet>Connect wallet</button>
+    </div>
+  </nav>
+
+  <div class="t">
+    <h1 class="l1">Get paid on Solana without exposing your wallet.</h1>
+    <h1 class="l2">The private payment layer on Solana.</h1>
+    <p class="lead l1">A layer 2 on Solana for private payments. Post one address: every payment lands on a fresh one that only your key can find. No fee.</p>
+    <p class="lead l2">A layer 2 on Solana for private payments. Move SOL in once, then pay and get paid between one-time addresses with no fee. Every block is written to Solana.</p>
+    <div class="cta"><a class="btn b1" href="#address">Get your address</a><a class="btn b2 l1" href="#mechanism">How it works</a><a class="btn b2 l2" href="#layer">See the layer</a></div>
+  </div>
+
+
+  <nav class="list" aria-label="On this page">
+    <a href="#address">Your address <span aria-hidden="true">↗</span></a><a class="l1" href="#keys">Viewing key <span aria-hidden="true">↗</span></a><a class="l2" href="#layer">The layer <span aria-hidden="true">↗</span></a>
+    <a class="l1" href="#mechanism">Encrypted note <span aria-hidden="true">↗</span></a><a class="l2" href="#blocks">Latest blocks <span aria-hidden="true">↗</span></a><a href="#checks">Check it yourself <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+
+<main>
+<!-- ─────────────── the app ─────────────── -->
+<section class="sec" id="address">
+  <div class="head"><p class="eyebrow">Your address</p><h2>One address to post. A fresh one for every payment.</h2>
+  <p>It works in this page. Your keys are made in your browser from one wallet signature and are never sent anywhere.</p></div>
+
+  <div class="app">
+    <div class="tabs" role="tablist" aria-label="What do you want to do?">
+      <button role="tab" id="tab-receive" aria-controls="p-receive" aria-selected="true"><b></b>Receive</button>
+      <button role="tab" class="l2" id="tab-enter" aria-controls="p-enter" aria-selected="false" tabindex="-1"><b></b>Enter</button>
+      <button role="tab" id="tab-send" aria-controls="p-send" aria-selected="false" tabindex="-1"><b></b>Pay</button>
+      <button role="tab" id="tab-collect" aria-controls="p-collect" aria-selected="false" tabindex="-1"><b></b>Collect</button>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-receive" aria-labelledby="tab-receive">
+      <div id="rx-closed">
+        <h3>Open your private address</h3>
+        <p>Sign one message with your Solana wallet. Your browser turns that signature into your address. Same wallet, same address, every time.</p>
+        <div class="row"><button class="btn b1" type="button" id="rx-open">Sign with my wallet</button><button class="btn b2" type="button" id="rx-test">Try with a test key</button></div>
+        <p class="hint">A test key lives in this tab only and is gone when you close it. Use it to see how it works, not to get paid.</p>
+      </div>
+      <div id="rx-open-box" hidden>
+        <h3>Your private address <span class="chip" id="rx-kind"></span></h3>
+        <p>Post it anywhere. It never appears on chain, and two payments to it cannot be linked to each other or to your wallet.</p>
+        <div class="field mono-box"><code id="rx-address"></code><button class="btn b2 sm" type="button" data-copy="rx-address">Copy</button></div>
+        <details class="more"><summary>Show my viewing key</summary>
+          <p>Whoever has it can see what you received and read the notes. They cannot spend anything. Share it on purpose only.</p>
+          <div class="field mono-box"><code id="rx-view"></code><button class="btn b2 sm" type="button" data-copy="rx-view">Copy</button></div>
+        </details>
+        <div class="row"><button class="btn b2" type="button" id="rx-lock">Lock</button><button class="btn b2" type="button" data-go="collect">Look for payments</button></div>
+      </div>
+      <p class="msg" id="rx-msg" role="status"></p>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-enter" aria-labelledby="tab-enter" hidden>
+      <h3>Move SOL into the layer</h3>
+      <p>One Solana transfer to the vault. The same amount appears in the layer, on a one-time address of yours. From there, paying costs nothing.</p>
+      <form id="en-form" novalidate>
+        <div class="two">
+          <div><label class="lab" for="en-amount">Amount, in SOL</label><input id="en-amount" inputmode="decimal" autocomplete="off" placeholder="0.1" aria-describedby="en-amount-err"><p class="err" id="en-amount-err" role="alert"></p></div>
+          <div><label class="lab" for="en-note">Note to yourself, optional</label><input id="en-note" autocomplete="off" maxlength="95" placeholder="Only you can read it" aria-describedby="en-note-err"><p class="err" id="en-note-err" role="alert"></p></div>
+        </div>
+        <div class="row"><button class="btn b1" type="submit" id="en-send">Enter the layer</button><span class="hint" id="en-hint">Your wallet signs one transfer to the vault. The layer credits it once Solana has finalized it, about a minute.</span></div>
+      </form>
+      <div class="msg" id="en-msg" role="status"></div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-send" aria-labelledby="tab-send" hidden>
+      <h3>Pay a private address</h3>
+      <form id="tx-form" novalidate>
+        <fieldset class="seg l2"><legend class="lab">Pay from</legend><div class="opts">
+          <label><input type="radio" name="tx-from" value="layer" checked><span>The layer</span><small id="tx-bal">No fee, no minimum</small></label>
+          <label><input type="radio" name="tx-from" value="solana"><span>My Solana wallet</span><small>Directly on Solana</small></label>
+        </div></fieldset>
+        <label class="lab" for="tx-to">To</label>
+        <textarea id="tx-to" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="zcc1…" aria-describedby="tx-to-err"></textarea>
+        <p class="err" id="tx-to-err" role="alert"></p>
+        <div class="two">
+          <div><label class="lab" for="tx-amount">Amount, in SOL</label><input id="tx-amount" inputmode="decimal" autocomplete="off" placeholder="0.05" aria-describedby="tx-amount-err"><p class="err" id="tx-amount-err" role="alert"></p></div>
+          <div><label class="lab" for="tx-note">Note, optional</label><input id="tx-note" autocomplete="off" maxlength="95" placeholder="Only the recipient can read it" aria-describedby="tx-note-err"><p class="err" id="tx-note-err" role="alert"></p></div>
+        </div>
+        <div class="row"><button class="btn b1" type="submit" id="tx-send">Send</button><span class="hint" id="tx-hint"></span></div>
+      </form>
+      <div class="msg" id="tx-msg" role="status"></div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-collect" aria-labelledby="tab-collect" hidden>
+      <h3>Find and collect your payments</h3>
+      <p id="cl-intro">Your browser reads the public list of payments and tries each one with your key. Nobody else can tell which are yours.</p>
+      <div class="row"><button class="btn b1" type="button" id="cl-scan">Look for payments</button><span class="hint" id="cl-count"></span></div>
+      <div class="found" id="cl-list" aria-live="polite"></div>
+      <div id="cl-dest" hidden>
+        <label class="lab" for="cl-to"><span class="l1">Collect to this Solana address</span><span class="l2">Send to this Solana address</span></label>
+        <div class="field"><input id="cl-to" spellcheck="false" autocomplete="off" placeholder="A Solana address" aria-describedby="cl-warn"><button class="btn b1 sm" type="button" id="cl-all"><span class="l1">Collect all</span><span class="l2">Move all there</span></button></div>
+        <p class="hint" id="cl-warn">Collecting into a wallet everyone knows links these payments to it. Use a fresh address if you want them to stay unlinked.</p>
+      </div>
+      <p class="msg" id="cl-msg" role="status"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────── the layer ─────────────── -->
+<section class="sec l2" id="layer">
+  <div class="head"><p class="eyebrow">The layer</p><h2>A second ledger, written back to Solana.</h2>
+  <p>Solana keeps the SOL, in a vault. The layer keeps who holds it, one-time address by one-time address. Each block's hash goes on Solana, and your browser can replay every block from the first.</p></div>
+  <dl class="facts">
+    <div><dt>Latest block</dt><dd><b id="ly-height">…</b><span id="ly-time"></span></dd></div>
+    <div><dt>SOL inside</dt><dd><b id="ly-inside">…</b><span id="ly-addr"></span></dd></div>
+    <div><dt>Held in the vault</dt><dd><b id="ly-held">…</b><span id="ly-vault"></span></dd></div>
+    <div><dt>Written on Solana</dt><dd><b id="ly-anchor">…</b><span id="ly-anchor-s"></span></dd></div>
+  </dl>
+  <div class="blocks" id="blocks">
+    <div class="bhead"><h3>Latest blocks</h3><span class="hint" id="ly-live"></span></div>
+    <div id="ly-blocks" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ─────────────── keys ─────────────── -->
+<section class="sec" id="keys">
+  <div class="head"><p class="eyebrow">Keys</p><h2>Two keys. One you can hand out.</h2>
+  <p>Your spend key moves the money. Your viewing key only reads it.</p></div>
+  <div class="cards">
+    <article><p class="lab">Spend key</p><h3>Stays in this page</h3><p>It is rebuilt from your wallet's signature each time you open your address, and forgotten when you lock or close the tab. This site never receives it.</p></article>
+    <article><p class="lab">Viewing key</p><h3>Read-only, yours to share</h3><p>Give it to an accountant, an auditor or a partner. They see every payment you received and its note. They cannot move a lamport.</p></article>
+    <article><p class="lab">Your wallet</p><h3>The only backup you need</h3><p>The same wallet always signs the same message, so it always gives the same address. Lose the wallet, and the address goes with it.</p></article>
+  </div>
+  <form class="watch" id="vk-form" novalidate>
+    <label class="lab" for="vk-in">Watch an address with a viewing key</label>
+    <div class="field"><input id="vk-in" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="zccview1…" aria-describedby="vk-msg"><button class="btn b2 sm" type="submit">Watch</button></div>
+    <p class="msg" id="vk-msg" role="status"></p>
+  </form>
+</section>
+
+<!-- ─────────────── mechanism ─────────────── -->
+<section class="sec" id="mechanism">
+  <div class="head"><p class="eyebrow">Mechanism</p><h2>How a payment reaches you without naming you.</h2>
+  <p>No contract, no pool, no custody. Four steps, all of them ordinary Solana.</p></div>
+  <ol class="steps">
+    <li><b>01</b><h3>You post an address</h3><p>It starts with <code>zcc1</code> and holds two public keys: one to spend, one to view.</p><code class="f">S, V</code></li>
+    <li><b>02</b><h3>The payer derives a new one</h3><p>Their wallet picks a random number and combines it with your keys. Out comes a Solana address nobody has seen before.</p><code class="f">P = S + H(r·V)·G</code></li>
+    <li><b>03</b><h3>The payment carries a hint</h3><p>SOL goes to that address. The memo holds the payer's one-time public key and your note, sealed.</p><code class="f">R = r·G</code></li>
+    <li><b>04</b><h3>Only you can find it</h3><p>Your viewing key rebuilds the same address from the hint. Your spend key signs for it.</p><code class="f">p = s + H(v·R)</code></li>
+  </ol>
+  <div class="ledger">
+    <div><p class="lab">What anyone can see</p><ul><li>Who paid, how much and when</li><li>The one-time address that received it</li><li>That it is a Zcash Classic payment</li></ul></div>
+    <div class="hid"><p class="lab">What nobody can see</p><ul><li>Your address and your wallet</li><li>That two payments went to the same person</li><li>The note</li></ul></div>
+  </div>
+  <p class="fine">Amounts are public: this is not zk-SNARK shielding. And collecting into a wallet people already know links that payment to it.</p>
+
+  <div class="l2 inlayer">
+    <h3 class="sub">Inside the layer, three moves</h3>
+    <ol class="steps three">
+      <li><b>A</b><h3>Enter</h3><p>You send SOL to the vault on Solana. The layer credits the same amount to a one-time address of yours.</p><code class="f">zcd:1:P:hint</code></li>
+      <li><b>B</b><h3>Pay</h3><p>A one-time address signs a payment to another one. It is sealed in the next block. Nothing moves on Solana, so there is no fee and no minimum.</p><code class="f">sign(p, pay)</code></li>
+      <li><b>C</b><h3>Exit</h3><p>A one-time address asks for its SOL back. The vault pays the Solana address you name, and the receipt is sealed in a block.</p><code class="f">zcw:1:exit</code></li>
+    </ol>
+    <div class="ledger">
+      <div><p class="lab">What Solana sees</p><ul><li>Who moved SOL into the vault, and how much</li><li>Which address an exit paid, and how much</li><li>The hash of each block</li></ul></div>
+      <div class="hid"><p class="lab">What the blocks never name</p><ul><li>Your address and your wallet</li><li>That two one-time addresses are the same person</li><li>The notes</li></ul></div>
+    </div>
+    <p class="fine">The blocks are public, amounts included: that is what lets anyone replay them. One operator seals the blocks and holds the vault key.</p>
+  </div>
+</section>
+
+<!-- ─────────────── check it yourself ─────────────── -->
+<section class="sec" id="checks">
+  <div class="head"><p class="eyebrow">Check it yourself</p><h2>Do not take our word for it.</h2>
+  <p>Everything below runs now, in your browser or on Solana mainnet. Nothing is sent and no wallet is needed.</p></div>
+  <div class="checks">
+    <div class="run"><button class="btn b1" type="button" id="ck-math">Run the math here</button><p class="hint">Makes a key, pays it, finds the payment, signs for it.</p><ol class="log" id="ck-math-log" aria-live="polite"></ol></div>
+    <div class="run"><button class="btn b1" type="button" id="ck-sim">Ask mainnet to simulate it</button><p class="hint">Solana runs a payment and checks a one-time signature. Simulation only.</p><ol class="log" id="ck-sim-log" aria-live="polite"></ol></div>
+    <div class="run l2"><button class="btn b1" type="button" id="ck-replay">Replay the layer here</button><p class="hint">Downloads every block and applies the rules to each, in this tab.</p><ol class="log" id="ck-replay-log" aria-live="polite"></ol></div>
+  </div>
+  <dl class="facts" id="facts">
+    <div><dt>Registry</dt><dd><a id="f-reg" href="#" rel="noopener" target="_blank"></a><span>The address every payment lists. Nobody holds a key for it.</span></dd></div>
+    <div><dt id="f-count-t">Payments read</dt><dd><b id="f-count">…</b><span id="f-count-s">From the registry's history on Solana, just now.</span></dd></div>
+    <div><dt>Protocol fee</dt><dd><b>0%</b><span>A payment is one transfer from the payer to the one-time address.</span></dd></div>
+    <div><dt>Keys held by this site</dt><dd><b>None</b><span id="f-src">The engine is one file. Read it.</span></dd></div>
+  </dl>
+</section>
+
+<!-- ─────────────── the story ─────────────── -->
+<section class="sec" id="story">
+  <div class="head"><h2>Where the name comes from.</h2></div>
+  <div class="story">
+    <div class="txt">
+      <p>Zcash launched on 28 October 2016 with a rule: for four years, 20% of every block went to its founders and investors.</p>
+      <p>Nine days later someone forked it and removed that rule. Same privacy, nobody paid off the top.</p>
+      <p>On 17 November 2016, Zcash's founder wrote on the Zcash forum that he was happy the fork existed, as a fallback. In November 2020, Zcash ended the founders' reward itself.</p>
+      <p>Zcash Classic carries that idea to Solana: payments that do not point back to you, and nothing skimmed on the way.</p>
+      <p class="fine">These posts are about the 2016 fork, not about this project. Zcash Classic is independent and is not affiliated with Zcash, Electric Coin Co. or Zclassic.</p>
+    </div>
+    <div class="clips">
+      <figure><a href="https://forum.zcashcommunity.com/t/zec-zcash-will-die-zclassic-is-here-now/8147/40" target="_blank" rel="noopener"><img loading="lazy" src="assets/2016-forum.webp" width="1100" height="374" alt="Forum post by Zooko Wilcox, 17 November 2016"></a><figcaption>Zooko Wilcox, Zcash forum, 17 November 2016 ↗</figcaption></figure>
+      <figure><a href="https://x.com/zooko/status/795002870651322370" target="_blank" rel="noopener"><img loading="lazy" src="assets/2016-name.webp" width="1100" height="496" alt="Post by Zooko Wilcox, 5 November 2016"></a><figcaption>Zooko Wilcox, 5 November 2016 ↗</figcaption></figure>
+      <figure><a href="https://x.com/SatoshiLite/status/796058283312189440" target="_blank" rel="noopener"><img loading="lazy" src="assets/2016-litecoin.webp" width="1100" height="544" alt="Post by Charlie Lee, 8 November 2016"></a><figcaption>Charlie Lee, creator of Litecoin, 8 November 2016 ↗</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────── faq ─────────────── -->
+<section class="sec" id="faq">
+  <div class="head"><p class="eyebrow">Questions</p><h2>Short answers.</h2></div>
+  <div class="faq">
+    <details><summary>Is this Zcash?</summary><p>No. It runs on Solana and it is an independent project. The name comes from a 2016 fork of Zcash and from what its founder said about it.</p></details>
+    <details><summary>Is it shielded?</summary><p>No. Zcash hides amounts with zero-knowledge proofs. Here the payer and the amount stay public; what is hidden is who received the payment.</p></details>
+    <details class="l2"><summary>Is it a real layer 2?</summary><p>It is a second ledger on top of Solana: the SOL sits in a vault on Solana, the balances live in the layer's blocks, and each block's hash is written to Solana. It is not a rollup with proofs. One operator seals the blocks and holds the vault key, and nothing on Solana can force it to pay an exit.</p></details>
+    <details class="l1"><summary>Who holds my money?</summary><p>You do. A payment sits in an ordinary Solana address whose key only you can compute. There is no contract and no pool.</p></details>
+    <details class="l2"><summary>Who holds my money?</summary><p>Paid directly on Solana: you do, in an address only your key opens. Inside the layer: the vault on Solana does, and one operator holds its key. Anyone can check that the vault holds what the blocks say. Keep small amounts inside.</p></details>
+    <details class="l1"><summary>What does it cost?</summary><p>The Solana network fee, 0.000005 SOL per transaction. The protocol takes 0%. A new address must receive at least 0.00089088 SOL, a Solana rule.</p></details>
+    <details class="l2"><summary>What does it cost?</summary><p>Inside the layer, nothing. Entering costs the Solana network fee, 0.000005 SOL. Exiting costs the same, taken from what you receive, and must be at least 0.001 SOL. The protocol takes 0%.</p></details>
+    <details class="l2"><summary>Is it more private inside the layer?</summary><p>It hides the same thing: who is behind a one-time address. What changes is the cost. A payment inside the layer is free, has no minimum and never touches Solana.</p></details>
+    <details class="l2"><summary>What if the operator stops?</summary><p>Nothing moves in the layer until it is back, and exits wait. Payments made directly on Solana do not depend on it.</p></details>
+    <details><summary>Can I receive tokens?</summary><p>SOL only. A one-time address pays its own fee when you collect, and it can only do that with SOL.</p></details>
+    <details><summary>What if I lose my wallet?</summary><p>Your private address is rebuilt from your wallet's signature. Without the wallet there is no way to rebuild it, and this site cannot help.</p></details>
+    <details><summary>Does the payer need this site?</summary><p>They need a wallet that knows how to pay a <code>zcc1</code> address. Today that is the Send tab above. The method is public and fits in one file.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <a class="brand" href="#top"><img src="assets/logo.png" alt="" width="180" height="120">Zcash Classic</a>
+  <p>Independent project. Not affiliated with Zcash, Electric Coin Co. or Zclassic. Not audited.</p>
+  <div class="soc"><a href="docs.html">Docs</a>
+    <a class="ic" data-link="x" href="#" aria-label="Zcash Classic on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+    <a class="ic" data-link="github" href="#" aria-label="Zcash Classic on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+  </div>
+</footer>
+
+<dialog class="pick" id="pick" aria-labelledby="pick-h"><h2 id="pick-h">Connect a wallet</h2><div id="pick-list"></div><button class="btn b2" type="button" data-close>Cancel</button></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

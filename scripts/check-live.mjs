@@ -1,0 +1,67 @@
+// Looks at the published site from outside. Reads only: nothing is signed or sent.
+//   node scripts/check-live.mjs https://the-site
+const site = (process.argv[2] || "").replace(/\/+$/, "");
+if (!site) { console.error("Give the address: node scripts/check-live.mjs https://the-site"); process.exit(1); }
+let failed = 0;
+const check = (ok, text) => { console.log((ok ? "ok   " : "FAIL ") + text); if (!ok) failed++; };
+const get = async (path) => { const r = await fetch(site + path, { redirect: "follow" }); return { r, text: await r.text() }; };
+const json = (t) => { try { return JSON.parse(t); } catch { return null; } };
+const rpc = async (method, params = []) => { const r = await fetch(site + "/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }); return { status: r.status, body: json(await r.text()) }; };
+
+let x = await get("/");
+check(x.r.status === 200 && x.text.includes("Zcash Classic"), "the page answers");
+check(!/localhost|127\.0\.0\.1/.test(x.text), "the page names no local address");
+const assets = [...x.text.matchAll(/(?:src|href)="((?:assets\/|style\.css|app\.js)[^"]*)"/g)].map((m) => m[1]);
+for (const a of [...new Set(assets)].slice(0, 12)) { const r = await fetch(site + "/" + a); check(r.status === 200, "served: " + a.split("?")[0]); }
+x = await get("/assets/engine.js"); check(x.r.status === 200 && x.text.length > 30000, "the engine is served (" + x.text.length + " bytes)");
+x = await get("/docs"); check(x.r.status === 200 && x.text.includes("How it works, exactly"), "the docs page answers");
+x = await get("/source/core/stealth.mjs.txt"); check(x.r.status === 200 && x.text.includes("preparePayment"), "the engine's source is published");
+x = await get("/source/core/layer.mjs.txt"); check(x.r.status === 200 && x.text.includes("stateRoot"), "the layer's rules are published");
+
+x = await get("/api/health"); let h = json(x.text);
+check(x.r.status === 200 && h?.product === "Zcash Classic" && h.holdsKeys === false, "health: " + (h?.summary || "").slice(0, 60) + "…");
+check(h?.registry === "7vUkugFWjkzvcR4B7cjck1XQ6eqLDPGwouquLgjUpaSK", "health names the registry");
+check(h?.site === site, "health names this site, not the machine that built it (" + h?.site + ")");
+x = await get("/api/layer"); const layer = json(x.text);
+check(x.r.status === 200 && layer && typeof layer.open === "boolean", "the layer route answers: " + (layer?.open ? "open, block #" + layer.height : "no operator on this server"));
+if (layer?.open) {
+  const L = await import("../core/layer.mjs");
+  check(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(layer.vault) && layer.chain === L.chainOf(layer.vault), "the layer names its vault on Solana (" + layer.vault + ")");
+  check(!x.text.includes("null"), "the layer's status carries no empty value");
+  check(h?.layer?.vault === layer.vault, "health names the same vault");
+  check(Date.now() - layer.ticked < 240_000, "the operator's clock ran in the last four minutes (" + Math.round((Date.now() - layer.ticked) / 1000) + " s ago)");
+  // every block, replayed here with the published rules, must lead to the head the server announces
+  const all = []; let head = null;
+  for (let from = 1; from <= layer.height; from += 200) { x = await get("/api/layer/blocks?from=" + from + "&limit=200"); const part = json(x.text); head = part; all.push(...(part?.blocks || [])); if (!part?.blocks?.length) break; }
+  let replayed = null; try { replayed = L.replay(all, layer.chain); } catch (e) { replayed = { error: e.message }; }
+  check(layer.height === 0 ? all.length === 0 : replayed?.head?.hash === head?.hash && all.length === head?.height, "the " + all.length + " blocks replay to the announced head" + (replayed?.error ? ": " + replayed.error : ""));
+  if (replayed?.state) check(replayed.state.inside.toString() === layer.inside || all.length !== layer.height, "what the replay finds inside is what the server says (" + layer.inside + " lamports)");
+  if (layer.heldOnSolana !== undefined && replayed?.state) { let leaving = 0n; for (const e of replayed.state.exits.values()) leaving += e.lamports; check(BigInt(layer.heldOnSolana) >= replayed.state.inside + leaving, "the vault holds at least what the layer owes (" + layer.heldOnSolana + " lamports held)"); }
+  const m2 = await fetch(site + "/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "pay", from: "x", to: "y", lamports: "1", nonce: 0, sig: "z" }) });
+  check(m2.status === 400, "a forged entry is refused (" + m2.status + ")");
+  const m3 = await fetch(site + "/api/layer/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "enter", solana: "x", to: "y", lamports: "1000000000" }) });
+  check(m3.status === 400, "nobody can credit an address by asking (" + m3.status + ")");
+  if (site.startsWith("https://")) { const m4 = await fetch(site + "/api/layer/tick", { method: "POST" }); check(m4.status === 401, "the operator's clock cannot be driven by a stranger (" + m4.status + ")"); }
+}
+x = await get("/api/feed?limit=50"); const feed = json(x.text);
+check(x.r.status === 200 && Array.isArray(feed?.payments), "the registry's history is read from Solana (" + feed?.payments?.length + " payments)");
+x = await get("/api/feed?before=nonsense"); check(x.r.status === 400, "a bad cursor is refused");
+let r = await rpc("getSlot", [{ commitment: "finalized" }]); check(r.status === 200 && Number.isInteger(r.body?.result), "the relay reaches Solana (slot " + r.body?.result + ")");
+r = await rpc("getLatestBlockhash", [{ commitment: "confirmed" }]); check(typeof r.body?.result?.value?.blockhash === "string", "a recent blockhash comes back");
+r = await rpc("getProgramAccounts", ["11111111111111111111111111111111"]); check(r.status === 403, "the relay refuses a method outside its list");
+r = await rpc("getBalance", ["x".repeat(7000)]); check(r.status === 413, "the relay refuses an oversized call");
+x = await get("/api/nothing"); check(x.r.status === 404, "an unknown route is a 404");
+check(Number.isInteger(h?.solana?.slot), "health names a Solana slot read just now (" + h?.solana?.slot + ")");
+check(Array.isArray(h?.routes) && h.routes.includes("/api/payment"), "health lists the routes (" + h?.routes?.length + ")");
+x = await get("/api/openapi.json"); const api = json(x.text);
+check(x.r.status === 200 && api?.servers?.[0]?.url === site && h?.routes?.every((p) => api.paths[p]), "the OpenAPI description names this site and every route");
+x = await get("/api/address?value=hello"); check(x.r.status === 400 && json(x.text)?.error?.code === "bad-address", "a wrong address is refused");
+{ const Z = await import("../core/stealth.mjs"); const k = Z.randomKeys(); x = await get("/api/address?value=" + Z.encodeAddress(k.S, k.V)); const a = json(x.text); check(x.r.status === 200 && a?.valid === true && a.spendPublicKey === Z.base58.encode(k.S), "a fresh address is read back with the right keys"); }
+x = await get("/api/payment?signature=abc"); check(x.r.status === 400, "a wrong signature is refused");
+x = await get("/api/payment?signature=" + "5".repeat(88)); check(x.r.status === 404 && json(x.text)?.error?.code === "unknown-transaction", "a signature Solana does not know is a 404");
+let m = await fetch(site + "/api/health", { method: "POST" }); check(m.status === 405, "the wrong method is a 405");
+m = await fetch(site + "/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: "{not json" }); check(m.status === 400, "broken JSON is a 400, not a crash");
+x = await get("/llms.txt"); check(x.r.status === 200 && x.text.includes(site), "llms.txt is served and names this site");
+x = await get("/source/test/api.test.mjs.txt"); check(x.r.status === 200, "the API's tests are published");
+console.log(failed ? "\n" + failed + " check(s) failed." : "\nAll checks passed.");
+process.exit(failed ? 1 : 0);

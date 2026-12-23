@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zcash Classic · Docs</title>
+<meta name="description" content="How Zcash Classic private addresses work on Solana: address format, payment, memo, scanning, spending, API.">
+<meta name="theme-color" content="#0C0B09">
+<link rel="icon" href="assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>document.documentElement.dataset.layer=(function(){try{return localStorage.getItem("zcc.layer")==="on"}catch(e){return false}})()?"on":"off"</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="doc">
+<nav class="nav" aria-label="Main"><a class="brand" href="./"><img src="assets/logo.png" alt="" width="180" height="120">Zcash Classic</a><div class="links" style="display:flex;flex-direction:row;width:auto;background:none;border:0"><a href="./#address">App</a></div></nav>
+
+<p class="eyebrow">Docs</p>
+<h1>How it works, exactly.</h1>
+<p class="lead" style="max-width:640px">Zcash Classic is a way to pay someone on Solana without the payment pointing at them. There is no program to deploy and no pool: a payment is one SOL transfer and one memo. Everything below can be rebuilt from this page.</p>
+
+<h2>Keys and address</h2>
+<p>A user has two secret numbers on the ed25519 curve, a spend key <code>s</code> and a view key <code>v</code>, and their public points <code>S = s·G</code> and <code>V = v·G</code>.</p>
+<p>The address is <code>bech32m("zcc", 0x01 ‖ S ‖ V)</code>. It starts with <code>zcc1</code>. Points outside the prime-order group are refused.</p>
+<p>In the app, the keys come from one wallet signature: the wallet signs a fixed text, and <code>seed = SHA-512("zcash-classic/keys/v1" ‖ 0x00 ‖ signature)</code>. Then <code>s = SHA-512("zcash-classic/spend/v1" ‖ 0x00 ‖ seed) mod L</code>, and the same with <code>view</code> for <code>v</code>. Ed25519 signatures are deterministic, so the same wallet always gives the same address.</p>
+<p>A viewing key is <code>bech32m("zccview", 0x01 ‖ v ‖ S)</code>. It finds payments and reads notes. It cannot spend.</p>
+
+<h2>Paying an address</h2>
+<pre>r   = random number
+R   = r·G
+ss  = SHA-512("zcash-classic/shared/v1" ‖ 0x00 ‖ r·V ‖ R)
+P   = S + (SHA-512("zcash-classic/tweak/v1" ‖ 0x00 ‖ ss) mod L)·G      the one-time address
+tag = first byte of SHA-512("zcash-classic/tag/v1" ‖ 0x00 ‖ ss)</pre>
+<p>The transaction has two instructions:</p>
+<ul>
+<li>a System transfer from the payer to <code>P</code>, with the registry address listed as a third, read-only account;</li>
+<li>a Memo with the text <code>zcc:1:</code> followed by <code>base64url(R ‖ tag ‖ sealed note)</code>.</li>
+</ul>
+<p>The note is 96 bytes (one length byte, up to 95 bytes of text, zero padding), sealed with AES-256-GCM. Key and nonce come from <code>ss</code>, which is used once. Every memo has the same length, with or without a note.</p>
+<p>The registry is the address whose bytes are <code>SHA-256("zcash-classic/registry/v1")</code>. Nobody generated a key for it. It receives nothing; it is only listed, so that all payments can be found in one place.</p>
+
+<h2>Finding payments</h2>
+<p>A recipient reads the registry's transaction history, which includes each memo. For every memo:</p>
+<pre>ss  = SHA-512("zcash-classic/shared/v1" ‖ 0x00 ‖ v·R ‖ R)
+if the tag does not match: not mine (255 times out of 256 for a stranger's payment)
+if the note does not open: not mine
+P   = S + H(ss)·G</pre>
+<p>Only then does the recipient look up the balance of <code>P</code>.</p>
+
+<h2>Spending</h2>
+<p>The secret number of <code>P</code> is <code>p = s + H(ss) mod L</code>. The page signs with it directly: a standard ed25519 signature made from a scalar, which Solana verifies like any other. To collect, <code>P</code> pays its own fee and sends everything else to the address the user chose.</p>
+
+<div class="l2">
+<h2>The layer</h2>
+<p>The layer is a second ledger on top of Solana. SOL is held in a vault address on Solana; the layer records which one-time address holds how much. Paying inside the layer moves nothing on Solana, so it costs nothing and has no minimum.</p>
+<p>A block holds entries of four kinds:</p>
+<table>
+<tr><th>Entry</th><th>What it does</th><th>Who makes it</th></tr>
+<tr><td><code>enter</code></td><td>Credits a one-time address with the SOL a Solana transfer added to the vault.</td><td>The operator, from a finalized Solana transaction whose memo is <code>zcd:1:&lt;one-time address&gt;:&lt;hint&gt;</code></td></tr>
+<tr><td><code>pay</code></td><td>Moves lamports from one one-time address to another, with a hint for the recipient.</td><td>The key of the paying address</td></tr>
+<tr><td><code>exit</code></td><td>Takes lamports out of the layer, to be paid to a Solana address.</td><td>The key of the exiting address</td></tr>
+<tr><td><code>receipt</code></td><td>Names the Solana transaction that paid an exit. Its memo is <code>zcw:1:&lt;exit id&gt;</code>.</td><td>The operator</td></tr>
+</table>
+<p><code>pay</code> and <code>exit</code> are signed with the one-time key <code>p = s + H(ss)</code>, over the layer's name and the entry's bytes. Each address has a counter that goes up by one with every entry it signs, so an entry cannot be used twice. The layer's name is a hash of the vault address, so an entry cannot be carried to another layer.</p>
+<pre>state hash = SHA-256(SOL inside ‖ every address, balance and counter, sorted ‖ every exit not paid yet)
+block hash = SHA-256(layer ‖ height ‖ previous block hash ‖ time ‖ hash of the entries ‖ state hash)</pre>
+<p>After a block is sealed, the operator writes <code>zcb:1:&lt;height&gt;:&lt;block hash&gt;</code> in a Solana memo. Since each block names the one before it, one memo covers every earlier block.</p>
+<p>Anyone can download the blocks and apply the rules from the first one: a block whose entries do not produce the state it claims is refused. The page does this before it shows you a balance, and never asks the server which addresses are yours.</p>
+<h2>What the layer asks you to trust</h2>
+<ul>
+<li>One operator seals the blocks. It cannot forge a <code>pay</code> or an <code>exit</code>, but it can refuse to seal yours, or stop.</li>
+<li>The operator holds the key of the vault. Nothing on Solana forces it to pay an exit. Anyone can compare what the vault holds with what the blocks say is owed.</li>
+<li>The blocks are public, amounts included. What they do not name is who is behind a one-time address.</li>
+<li>An exit must be at least 0.001 SOL; the Solana network fee, 0.000005 SOL, is taken from it. The protocol takes nothing.</li>
+<li>Payments made directly on Solana, described above, need neither the operator nor the vault.</li>
+</ul>
+<table>
+<tr><th>Route</th><th>What it returns</th></tr>
+<tr><td><code>GET /api/layer</code></td><td>The head of the layer, the vault address, what is inside, what the vault holds, the last block written on Solana.</td></tr>
+<tr><td><code>GET /api/layer/blocks?from=&amp;limit=</code></td><td>Blocks with their entries, 200 at most per call.</td></tr>
+<tr><td><code>POST /api/layer/entries</code></td><td>Takes one signed <code>pay</code> or <code>exit</code> and seals it in a block.</td></tr>
+</table>
+</div>
+
+<h2>What is public, what is not</h2>
+<table>
+<tr><th>Public</th><th>Hidden</th></tr>
+<tr><td>The payer's address</td><td>The recipient's <code>zcc1</code> address</td></tr>
+<tr><td>The amount and the time</td><td>The recipient's wallet</td></tr>
+<tr><td>The one-time address</td><td>That two payments went to the same person</td></tr>
+<tr><td>That it is a Zcash Classic payment</td><td>The note</td></tr>
+</table>
+<p>This is not zk-SNARK shielding, and it is not Zcash. When a user collects into a wallet that people already know, that payment becomes linked to that wallet. A payer always knows which one-time address they paid.</p>
+
+<h2>Limits</h2>
+<ul>
+<li>SOL only.</li>
+<li>A new address must receive at least 0.00089088 SOL (Solana's rent floor).</li>
+<li>The protocol takes no fee. Each transaction pays Solana's 0.000005 SOL.</li>
+<li>Whoever obtains the wallet signature of the fixed text obtains the keys. Sign it only on a site you trust.</li>
+<li>The code has not been audited.</li>
+</ul>
+
+<h2>API</h2>
+<p>The site's server holds no key and no user data.</p>
+<table>
+<tr><th>Route</th><th>What it returns</th></tr>
+<tr><td><code>GET /api/health</code></td><td>The constants above, the route list and the latest Solana slot the server has read.</td></tr>
+<tr><td><code>GET /api/payment?signature=</code></td><td>Reads one transaction from Solana and says whether it is a payment made with this protocol: who paid, the one-time address, the amount, the memo. It cannot say who was paid.</td></tr>
+<tr><td><code>GET /api/address?value=</code></td><td>Reads an address or a viewing key and returns the public keys inside it. A viewing key's secret half is never returned.</td></tr>
+<tr><td><code>GET /api/feed?limit=&amp;before=</code></td><td>The payment memos in the registry's history, newest first, with a cursor.</td></tr>
+<tr><td><code>POST /api/rpc</code></td><td>A narrow relay to a Solana node: <code>getLatestBlockhash</code>, <code>getBalance</code>, <code>getMultipleAccounts</code>, <code>getSignatureStatuses</code>, <code>simulateTransaction</code>, <code>sendTransaction</code>, <code>getSlot</code>.</td></tr>
+<tr><td><code>GET /api/openapi.json</code></td><td>This list, in OpenAPI form.</td></tr>
+</table>
+<p>Limits, per caller and per minute: 90 relay calls, 20 sends, 40 feed reads, 30 payment lookups. A refusal is always JSON, <code>{"error":{"code","message"}}</code>, with the matching HTTP status: 400 for a request that cannot be read, 403 for a method outside the relay's list, 404 for an unknown route or transaction, 405 for the wrong method, 413 for a request that is too large, 429 when a caller goes too fast, 502 or 504 when Solana does not answer.</p>
+<p>The server asks more than one Solana node. When one is busy or silent the next one is asked, and reads that may be a few seconds old (the feed, the slot) are served from the last good answer in the meantime.</p>
+<p>The engine the page runs is one file: <a href="assets/engine.js">assets/engine.js</a>.</p>
+
+<p class="fine" style="margin-top:48px;padding-top:18px;border-top:1px solid var(--line)">Independent project. Not affiliated with Zcash, Electric Coin Co. or Zclassic.</p>
+</main>
+<footer class="foot"><a class="brand" href="./"><img src="assets/logo.png" alt="" width="180" height="120">Zcash Classic</a><p></p></footer>
+</body>
+</html>

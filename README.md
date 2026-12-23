@@ -1,0 +1,86 @@
+# Zcash Classic
+
+Private addresses on Solana. You post one address; every payment lands on a fresh Solana address that only your key can find and spend. No contract, no pool, no custody, no protocol fee.
+
+Independent project. Not affiliated with Zcash, Electric Coin Co. or Zclassic. Not audited.
+
+## How it works
+
+A private address (`zcc1…`) holds two public keys, `S` (spend) and `V` (view).
+
+    payer:      r random,  R = r·G,  ss = H(r·V ‖ R),  P = S + H(ss)·G
+    payment:    a SOL transfer to P, the registry listed as a read-only account,
+                and a memo  zcc:1:base64url(R ‖ tag ‖ sealed note)
+    recipient:  ss = H(v·R ‖ R)  →  same P;  spends with  p = s + H(ss)
+
+The sender and the amount stay public. What is hidden is who received the payment, and the note. This is not zk-SNARK shielding.
+
+## Layout
+
+    core/stealth.mjs   keys, addresses, one-time addresses, notes, scalar signatures
+    core/tx.mjs        a small Solana transaction writer (payment, collection)
+    server/app.mjs     /api/health, /api/feed, /api/rpc (a narrow relay); holds no key
+    site/              the page; assets/engine.js is core/ packed into one file
+    test/              node --test test/
+    scripts/check-mainnet.mjs   asks Solana mainnet to simulate a payment and to verify a one-time signature
+
+## Run it
+
+    npm install
+    npm test
+    node scripts/bundle.mjs
+    node server/serve.mjs          # http://localhost:8815
+    node scripts/check-mainnet.mjs # simulation only, nothing is sent
+
+## Limits
+
+SOL only. A new address must receive at least 0.00089088 SOL. Whoever obtains the wallet signature of the fixed text obtains the keys. Collecting into a wallet people already know links that payment to it.
+
+MIT licence.
+
+## The API
+
+JSON, no key. The server holds no key and no funds.
+
+| Route | What it does |
+|---|---|
+| `GET /api/health` | What this is, the constants a client needs, the route list, the latest Solana slot read. |
+| `GET /api/feed?limit=&before=` | Payment memos listed at the registry address, newest first, with a cursor. |
+| `GET /api/payment?signature=` | Reads one transaction from Solana: is it a payment made with this protocol, and what does everyone see of it? |
+| `GET /api/address?value=` | Reads an address (`zcc1…`) or a viewing key (`zccview1…`). A viewing key's secret half is never returned. |
+| `POST /api/rpc` | One JSON-RPC call to Solana, from a short list of methods. |
+| `GET /api/openapi.json` | This list, in OpenAPI form. |
+
+More than one Solana node is asked: a busy or silent node is skipped, and reads that may be a few seconds old are
+served from the last good answer in the meantime. Every refusal is JSON, `{"error":{"code","message"}}`.
+
+Checks, all read-only:
+
+- `node --test test/` : the engine, the layer's rules and the API against a stand-in for the Solana nodes.
+- `node scripts/check-mainnet.mjs` : mainnet simulates a payment and verifies a one-time signature.
+- `node scripts/check-live.mjs https://the-site` : the published site and API, from outside.
+- `node scripts/stress-live.mjs https://the-site` : bad input, wrong methods, bursts, twenty seconds of steady reading.
+
+## The layer
+
+A second ledger over Solana for payments between one-time addresses, with no fee and no minimum.
+The rules are in `core/layer.mjs` (the same file runs in the page and on the server); the operator is in
+`server/layer.mjs`; hosted, its blocks live in a private blob store (`server/store-blob.mjs`).
+
+- **Enter**: a Solana transfer to the vault, with the memo `zcd:1:<one-time address>:<hint>`, credits that address.
+- **Pay**: an entry signed by a one-time address moves its balance to another one.
+- **Exit**: an entry signed by a one-time address asks for its SOL back on Solana. The operator pays it from the
+  vault with one transaction (memo `zcw:1:<exit id>`), then seals a receipt.
+- Each block hash is written on Solana (memo `zcb:1:<height>:<hash>`).
+
+What it asks you to trust: one operator seals the blocks and holds the key of the vault. It cannot forge a `pay`
+or an `exit`; nothing on Solana forces it to pay an exit. Every block is public, and the page replays them all
+before it shows a balance. This is not a rollup with proofs.
+
+Running it:
+
+- Local, nothing leaves the machine: `node server/serve.mjs --layer-dev`.
+- Hosted: `node scripts/open-layer.mjs` makes the operator secret once (never printed, kept in `data/`, which is
+  never published), sets it on the hosted project with a private block store and a clock secret, and prints the
+  two public addresses. The vault needs a little SOL to exist on Solana (0.002 is enough); the anchor payer pays
+  0.000005 SOL per block hash. A clock calls `/api/layer/tick` once a minute.

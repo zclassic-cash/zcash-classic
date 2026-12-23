@@ -1,0 +1,76 @@
+// Assembles the folder that gets uploaded: online/zcash-classic/. It sends nothing by itself.
+//   node scripts/deploy.mjs [https://site]      (the address is remembered in data/site.txt)
+import { build } from "esbuild";
+import { cpSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const out = join(root, "..", "..", "online", "zcash-classic");
+const siteFile = join(root, "data", "site.txt");
+const site = (process.argv[2] || (existsSync(siteFile) ? readFileSync(siteFile, "utf8").trim() : "")).replace(/\/+$/, "");
+if (!/^https:\/\/[a-z0-9.-]+$/.test(site)) { console.error("Give the public address: node scripts/deploy.mjs https://example.com"); process.exit(1); }
+writeFileSync(siteFile, site + "\n");
+const links = JSON.parse(readFileSync(join(root, "site", "links.json"), "utf8"));
+
+await import("./bundle.mjs");
+for (const d of ["public", "api"]) rmSync(join(out, d), { recursive: true, force: true });
+mkdirSync(join(out, "api"), { recursive: true });
+cpSync(join(root, "site"), join(out, "public"), { recursive: true });
+
+// Sources, readable by anyone.
+const src = join(out, "public", "source");
+for (const f of ["core/stealth.mjs", "core/tx.mjs", "core/layer.mjs", "server/app.mjs", "server/layer.mjs", "server/store-blob.mjs", "server/vercel.mjs", "test/core.test.mjs", "test/layer.test.mjs", "test/api.test.mjs", "test/store.test.mjs", "scripts/check-mainnet.mjs", "scripts/check-layer-mainnet.mjs", "scripts/check-live.mjs", "scripts/stress-live.mjs"]) { mkdirSync(dirname(join(src, f)), { recursive: true }); writeFileSync(join(src, f + ".txt"), readFileSync(join(root, f))); }
+
+{
+  // The layer has its own part in llms.txt once an operator is set up for this site.
+  const op = existsSync(join(root, "data", "operator.json")) ? JSON.parse(readFileSync(join(root, "data", "operator.json"), "utf8")) : null;
+  const layerPart = op ? [
+    "", "## The layer", "",
+    "A second ledger over Solana, for payments between one-time addresses with no fee and no minimum.",
+    "SOL enters by a Solana transfer to the vault, moves inside by signed entries, and exits back to Solana.",
+    "One operator seals the blocks and holds the vault key. It cannot forge a payment or an exit; nothing on Solana forces it to pay an exit.",
+    "Every block is public and anyone can replay them all with the published rules (" + site + "/source/core/layer.mjs.txt).", "",
+    "GET  " + site + "/api/layer                       head, vault, what is inside, what the vault holds, last block hash written on Solana",
+    "GET  " + site + "/api/layer/blocks?from=&limit=   blocks with their entries",
+    "POST " + site + "/api/layer/entries               one signed pay or exit entry", "",
+    "Vault on Solana: " + op.vault,
+    "Address that writes block hashes on Solana: " + op.anchor, "",
+  ].join("\n") : "";
+  writeFileSync(join(out, "public", "llms.txt"), readFileSync(join(root, "site", "llms.txt"), "utf8").split("%%SITE%%").join(site).replace("\n## Independence", layerPart + "\n## Independence"));
+}
+
+// Date every asset address by its content, so a changed file is seen at once.
+const stamp = (p) => createHash("sha256").update(readFileSync(p)).digest("hex").slice(0, 10);
+const pub = join(out, "public");
+for (const page of ["index.html", "docs.html", "style.css", "app.js"]) {
+  let s = readFileSync(join(pub, page), "utf8");
+  s = s.replace(/(["'(= ,])((?:\.\/)?(?:assets\/[\w.-]+\.(?:webp|png|jpg|js)|style\.css|app\.js))(?=["') ,])/g, (m, a, f) => existsSync(join(pub, f)) ? a + f + "?v=" + stamp(join(pub, f)) : m);
+  if (page.endsWith(".html")) s = s.replace('content="assets/share.jpg', 'content="' + site + "/assets/share.jpg");
+  writeFileSync(join(pub, page), s);
+}
+
+writeFileSync(join(root, "server", ".vercel-entry.mjs"), readFileSync(join(root, "server", "vercel.mjs"), "utf8").replace('"__SITE__"', JSON.stringify(site)).replace("__LINKS__", JSON.stringify(links)));
+await build({ entryPoints: [join(root, "server", ".vercel-entry.mjs")], bundle: true, format: "esm", platform: "node", target: "node20", outfile: join(out, "api", "index.mjs"), legalComments: "none", banner: { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' } });
+rmSync(join(root, "server", ".vercel-entry.mjs"));
+// The operator's clock: once a minute, and only when an operator has been set up for this site (data/operator.json holds its two public addresses).
+const operator = existsSync(join(root, "data", "operator.json")) ? JSON.parse(readFileSync(join(root, "data", "operator.json"), "utf8")) : null;
+writeFileSync(join(out, "vercel.json"), JSON.stringify({ ...(operator ? { crons: [{ path: "/api/layer/tick", schedule: "* * * * *" }] } : {}), functions: { "api/index.mjs": { maxDuration: 60 } }, cleanUrls: true, rewrites: [{ source: "/api/:path*", destination: "/api/index?__path=:path*" }], headers: [{ source: "/assets/(.*)", headers: [{ key: "cache-control", value: "public, max-age=31536000, immutable" }] }, { source: "/(.*)", headers: [{ key: "x-content-type-options", value: "nosniff" }, { key: "referrer-policy", value: "strict-origin-when-cross-origin" }] }] }, null, 2) + "\n");
+writeFileSync(join(out, "package.json"), JSON.stringify({ name: "zcash-classic", private: true, type: "module" }, null, 2) + "\n");
+
+// Refuse to ship a file that names something it must not.
+const banned = existsSync(join(root, "data", "never-publish.txt")) ? readFileSync(join(root, "data", "never-publish.txt"), "utf8").split(/\r?\n/).map((l) => l.trim().toLowerCase()).filter((l) => l && !l.startsWith("#")) : [];
+let bad = 0, count = 0;
+(function walk(d) {
+  for (const n of readdirSync(d)) {
+    const p = join(d, n);
+    if (n === ".vercel" || n === "node_modules") continue;
+    if (statSync(p).isDirectory()) { walk(p); continue; }
+    count++;
+    if (!/\.(html|css|js|mjs|json|txt|md)$/.test(n)) continue;
+    const text = readFileSync(p, "utf8").toLowerCase();
+    for (const w of banned) if (text.includes(w)) { bad++; console.error("REFUSED:", p, "contains", JSON.stringify(w)); }
+  }
+})(out);
+if (bad) { console.error(bad + " problem(s). Nothing should be uploaded."); process.exit(1); }
+console.log("ok", count, "files in", out, "for", site);

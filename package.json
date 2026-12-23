@@ -1,0 +1,23 @@
+{
+  "name": "zcash-classic",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private addresses on Solana: one address to publish, a one-time address for every payment.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/",
+    "bundle": "node scripts/bundle.mjs",
+    "dev": "node server/serve.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0",
+    "@scure/base": "1.2.6",
+    "@vercel/blob": "2.9.0"
+  },
+  "devDependencies": {
+    "@solana/web3.js": "1.98.4",
+    "esbuild": "0.25.10"
+  }
+}
