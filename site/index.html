@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0C0B09">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/touch-icon.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Zcash Classic">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/hero.webp" imagesrcset="assets/hero-1280.webp 1280w, assets/hero.webp 2560w, assets/hero-3840.webp 3840w" imagesizes="(max-width:900px) 200vw, 112vw">
@@ -78,7 +81,7 @@
       <div id="rx-open-box" hidden>
         <h3>Your private address <span class="chip" id="rx-kind"></span></h3>
         <p>Post it anywhere. It never appears on chain, and two payments to it cannot be linked to each other or to your wallet.</p>
-        <div class="field mono-box"><code id="rx-address"></code><button class="btn b2 sm" type="button" data-copy="rx-address">Copy</button></div>
+        <div class="field mono-box"><code id="rx-address"></code><button class="btn b2 sm" type="button" data-copy="rx-address">Copy</button><button class="btn b2 sm" type="button" id="rx-share">Share</button></div>
         <details class="more"><summary>Show my viewing key</summary>
           <p>Whoever has it can see what you received and read the notes. They cannot spend anything. Share it on purpose only.</p>
           <div class="field mono-box"><code id="rx-view"></code><button class="btn b2 sm" type="button" data-copy="rx-view">Copy</button></div>
@@ -116,8 +119,8 @@
           <label><input type="radio" name="tx-asset" value="sol" checked><span>SOL</span><small id="tx-bal-sol"></small></label>
           <label><input type="radio" name="tx-asset" value="token"><span class="sym">$ZCLASSIC</span><small id="tx-bal-token"></small></label>
         </div></fieldset>
-        <label class="lab" for="tx-to">To</label>
-        <textarea id="tx-to" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="zcc1…" aria-describedby="tx-to-err"></textarea>
+        <div class="labrow"><label class="lab" for="tx-to">To</label><button class="mini" type="button" id="tx-paste">Paste</button></div>
+        <textarea id="tx-to" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="zcc1…" aria-describedby="tx-to-err"></textarea>
         <p class="err" id="tx-to-err" role="alert"></p>
         <div class="two">
           <div><label class="lab" for="tx-amount" id="tx-amount-lab">Amount, in SOL</label><input id="tx-amount" inputmode="decimal" autocomplete="off" placeholder="0.05" aria-describedby="tx-amount-err"><p class="err" id="tx-amount-err" role="alert"></p></div>
@@ -361,6 +364,7 @@
     <details class="l2"><summary>Can I receive tokens?</summary><p>Inside the layer: SOL and $ZCLASSIC. Paid directly on Solana: SOL only, because a one-time address pays its own fee when you collect and can only do that with SOL.</p></details>
     <details class="l2 tkn"><summary>What does $ZCLASSIC do?</summary><p>It is the token the layer carries. You can move it in, pay any private address with it for free, and exit back to Solana. It does not vote, pay fees or earn anything: its role is to be paid privately. The tokens inside sit in the vault's token account, in the operator's custody.</p></details>
     <details><summary>What if I lose my wallet?</summary><p>Your private address is rebuilt from your wallet's signature. Without the wallet there is no way to rebuild it, and this site cannot help.</p></details>
+    <details><summary>Does it work on a phone?</summary><p>Yes, on iPhone and Android. A phone's browser has no wallet extension, so Connect wallet offers to open this page inside Phantom, Solflare or Backpack, where your wallet signs as it does on a computer. In another wallet app, paste the link into its own browser. Reading the layer, checking a payment and trying with a test key work in any browser.</p></details>
     <details><summary>Does the payer need this site?</summary><p>They need a wallet that knows how to pay a <code>zcc1</code> address. Today that is the Send tab above. The method is public and fits in one file.</p></details>
   </div>
 </section>

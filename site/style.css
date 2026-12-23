@@ -349,6 +349,34 @@ summary::-webkit-details-marker{display:none}
   .nav .brand{letter-spacing:.06em}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}.glow{opacity:.6}}
+/* ── phones ── */
+html{-webkit-tap-highlight-color:transparent}
+button,a,summary,label{touch-action:manipulation}
+.labrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+form .labrow .lab{margin:0}
+.mini{min-height:44px;min-width:44px;padding:0 0 0 16px;font:400 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--amb)}
+.mini:hover{color:#FFB254}
+.pick #pick-list a{display:flex;align-items:center;justify-content:space-between;min-height:54px;padding:0 14px;border:1px solid var(--line);margin-bottom:8px;font:500 16px var(--sans);color:var(--cream)}
+.pick #pick-list a:hover,.pick #pick-list a:active{border-color:var(--amb)}
+.pick #pick-list a span{color:var(--amb)}
+.pick #pick-list .hint{margin:12px 0 4px}
+.pick #pick-list #pick-copy{padding:0 14px}
+.pick:focus{outline:none}
+/* a notch or a rounded corner never covers the content, in either orientation */
+.nav,.t,.list{padding-left:max(var(--pad),3vw,env(safe-area-inset-left));padding-right:max(var(--pad),3vw,env(safe-area-inset-right))}
+.sec{padding-left:max(var(--pad),env(safe-area-inset-left));padding-right:max(var(--pad),env(safe-area-inset-right))}
+/* iOS zooms into a field whose text is smaller than 16px */
+@media (pointer:coarse){input,textarea{font-size:16px}}
+@media (max-width:900px){
+  .mono-box code{flex:1 0 100%}
+  .mono-box .btn{flex:1 1 40%}
+  .nav{padding-top:max(10px,env(safe-area-inset-top))}
+}
+@media (max-width:520px){
+  .pick{margin:auto 0 0;width:100%;max-width:100%;max-height:92dvh;overflow-y:auto;border-width:1px 0 0;padding:24px 22px calc(20px + env(safe-area-inset-bottom))}
+  .doc td,.doc th{overflow-wrap:anywhere}
+  .doc table{table-layout:fixed}
+}
 /* five tabs and one more link in the bar */
 @media (min-width:901px) and (max-width:1320px){
   [data-layer="on"] .nav{gap:18px}

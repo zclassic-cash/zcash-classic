@@ -127,6 +127,13 @@ x = await get("/api/payment?signature=" + "5".repeat(88)); check(x.r.status === 
 let m = await fetch(site + "/api/health", { method: "POST" }); check(m.status === 405, "the wrong method is a 405");
 m = await fetch(site + "/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: "{not json" }); check(m.status === 400, "broken JSON is a 400, not a crash");
 x = await get("/llms.txt"); check(x.r.status === 200 && x.text.includes(site), "llms.txt is served and names this site");
+{ // phones: the wallet sheet, the pay link, the home-screen icon
+  const page = await get("/"); const js = await get("/app.js"); const man = await get("/app.webmanifest"); const m = json(man.text);
+  const icons = await Promise.all(["/assets/touch-icon.png", "/assets/icon-192.png", "/assets/icon-512.png"].map((p) => fetch(site + p).then((r) => r.ok && /image\/png/.test(r.headers.get("content-type") || ""))));
+  check(/viewport-fit=cover/.test(page.text) && /rel="apple-touch-icon"/.test(page.text) && /id="rx-share"/.test(page.text) && /id="tx-paste"/.test(page.text), "the page is set up for phones: notch, home-screen icon, share and paste");
+  check(["https://phantom.com/ul/browse/", "https://solflare.com/ul/v1/browse/", "https://backpack.app/ul/v1/browse/"].every((u) => js.text.includes(u)) && /#pay=/.test(js.text), "on a phone, Connect offers to open the page in Phantom, Solflare or Backpack, and a pay link opens the Pay tab");
+  check(man.r.status === 200 && m?.name === "Zcash Classic" && m.icons?.length >= 2 && icons.every(Boolean), "the home-screen manifest and its icons are served");
+}
 x = await get("/source/test/api.test.mjs.txt"); check(x.r.status === 200, "the API's tests are published");
 console.log(failed ? "\n" + failed + " check(s) failed." : "\nAll checks passed.");
 process.exit(failed ? 1 : 0);

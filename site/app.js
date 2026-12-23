@@ -71,6 +71,20 @@ try {
   window.dispatchEvent(ready);
 } catch {}
 
+/* ── phones: their browsers carry no wallet extension, so the page offers to reopen itself inside a wallet app ── */
+const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const HOME = location.origin + "/";
+// Each wallet's documented link that opens a page in its own browser: the page and the asking site, both URL-encoded.
+const WALLET_APPS = [
+  ["phantom", "Phantom", "https://phantom.com/ul/browse/"],
+  ["solflare", "Solflare", "https://solflare.com/ul/v1/browse/"],
+  ["backpack", "Backpack", "https://backpack.app/ul/v1/browse/"],
+];
+const inApp = (base, page) => base + encodeURIComponent(page) + "?ref=" + encodeURIComponent(HOME);
+const flash = (b, text) => { const old = b.dataset.label || b.textContent; b.dataset.label = old; b.textContent = text; setTimeout(() => (b.textContent = old), 1600); };
+// A link that opens the Pay tab with an address filled in. The address is public by design; it sits after the #, so no server sees it.
+const payLink = (address) => HOME + "#pay=" + address;
+
 function paintWallet() {
   for (const b of $$("[data-wallet]")) {
     b.textContent = state.account ? short(state.account.address) : matchMedia("(max-width:520px)").matches ? "Connect" : "Connect wallet";
@@ -82,9 +96,16 @@ function pickWallet() {
   const dlg = $("#pick"), box = $("#pick-list");
   return new Promise((resolve) => {
     box.innerHTML = "";
-    if (!state.wallets.length) {
-      const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
-      box.innerHTML = `<p>No Solana wallet was found in this browser.</p><p class="hint">${phone ? "Open this page inside your wallet app's browser (Phantom, Solflare, Backpack, Jupiter)." : "Install a Solana wallet extension such as Phantom, Solflare, Backpack or Jupiter, then reload this page."}</p>`;
+    $("#pick-h").textContent = !state.wallets.length && PHONE ? "Open in your wallet" : "Connect a wallet";
+    if (!state.wallets.length && PHONE) {
+      // No extension in a phone's browser: the same page, reopened inside the wallet app, finds the wallet there.
+      const page = location.href;
+      box.innerHTML = '<p>A phone\'s browser has no wallet extension. Open this page inside your wallet app and connect there.</p>'
+        + WALLET_APPS.map(([id, name, base]) => `<a data-app="${id}" href="${esc(inApp(base, page))}" rel="noopener">${name}<span aria-hidden="true">↗</span></a>`).join("")
+        + '<button type="button" id="pick-copy">Copy the link</button><p class="hint">In another Solana wallet, such as Jupiter, paste the link into the wallet\'s own browser.</p>';
+      $("#pick-copy").onclick = async (e) => { try { await navigator.clipboard.writeText(page); flash(e.currentTarget, "Link copied"); } catch { flash(e.currentTarget, "Copy it from the address bar"); } };
+    } else if (!state.wallets.length) {
+      box.innerHTML = '<p>No Solana wallet was found in this browser.</p><p class="hint">Install a Solana wallet extension such as Phantom, Solflare, Backpack or Jupiter, then reload this page.</p>';
     }
     for (const w of state.wallets) {
       const b = document.createElement("button");
@@ -98,6 +119,8 @@ function pickWallet() {
     dlg.addEventListener("close", done);
     $("[data-close]", dlg).onclick = () => dlg.close();
     dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
+    // On a phone nothing was reached by keyboard: the sheet itself takes the focus, not its first link.
+    if (PHONE) { dlg.tabIndex = -1; dlg.focus(); }
   });
 }
 async function connect() {
@@ -152,6 +175,16 @@ for (const b of $$("[data-go]")) b.addEventListener("click", () => {
   $("#address").scrollIntoView();
 });
 if (/^#(send|collect|receive|enter)$/.test(location.hash)) show(location.hash.slice(1));
+function fromPayLink() {
+  const m = /^#pay=(zcc1[0-9a-z]{20,200})$/.exec(location.hash);
+  if (!m) return;
+  try { Z.decodeAddress(m[1]); } catch { return; }
+  show("send");
+  $("#tx-to").value = m[1];
+  say($("#tx-msg"), "This link filled in the address to pay. Check it with the person who sent it before you send.");
+  $("#address").scrollIntoView();
+}
+addEventListener("hashchange", fromPayLink);
 
 /* ── receive ── */
 function paintKeys() {
@@ -190,6 +223,22 @@ $("#rx-test").addEventListener("click", () => {
   state.keys = { ...Z.randomKeys(), kind: "test" }; paintKeys();
   say($("#rx-msg"), "A test key was made in this tab. It disappears when you close or reload the page.");
 });
+$("#rx-share").addEventListener("click", async (e) => {
+  const b = e.currentTarget, url = payLink(state.keys.address);
+  const copy = async () => { try { await navigator.clipboard.writeText(url); flash(b, "Link copied"); } catch { say($("#rx-msg"), "Your pay link: " + esc(url)); } };
+  if (!navigator.share) return copy();
+  // The phone's own share sheet. Closing it without choosing is not an error.
+  try { await navigator.share({ title: "Zcash Classic", text: "Pay my private address on Solana.", url }); } catch (err) { if (err?.name !== "AbortError") await copy(); }
+});
+{
+  const paste = $("#tx-paste"), to = $("#tx-to");
+  if (!navigator.clipboard?.readText) paste.hidden = true;
+  // Takes an address, or a pay link that carries one.
+  paste.addEventListener("click", async () => {
+    try { const t = (await navigator.clipboard.readText()).trim(); if (t) { to.value = t.replace(/^.*#pay=/, ""); to.dispatchEvent(new Event("input", { bubbles: true })); } }
+    catch { to.focus(); }
+  });
+}
 $("#rx-lock").addEventListener("click", () => { state.keys = null; paintKeys(); say($("#rx-msg"), "Locked. Your keys were forgotten by this page."); });
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-copy]");
@@ -936,3 +985,4 @@ menu?.addEventListener("click", () => { const open = $("#links").classList.toggl
 for (const a of $$("#links a")) a.addEventListener("click", () => { $("#links").classList.remove("open"); menu?.setAttribute("aria-expanded", "false"); });
 paintWallet();
 paintKeys();
+fromPayLink();

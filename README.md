@@ -34,6 +34,15 @@ The sender and the amount stay public. What is hidden is who received the paymen
     node server/serve.mjs          # http://localhost:8815
     node scripts/check-mainnet.mjs # simulation only, nothing is sent
 
+## Phones
+
+The site works on iPhone and Android. A phone's browser has no wallet extension, so Connect wallet offers to reopen the
+page inside Phantom, Solflare or Backpack (each wallet's documented browse link), where the wallet signs as it does on
+a computer; for another wallet, the link is copied and pasted into that wallet's own browser. An address can be shared
+as a pay link (`/#pay=zcc1…`, the address stays after the `#`, so no server sees it) that opens the Pay tab with the
+address filled in. Fields do not zoom on focus, the layout keeps clear of the notch, and the page has a home-screen
+icon. Checked on Safari's engine as an iPhone and an iPad and on Chrome as an Android phone; not on every real device.
+
 ## Limits
 
 SOL only. A new address must receive at least 0.00089088 SOL. Whoever obtains the wallet signature of the fixed text obtains the keys. Collecting into a wallet people already know links that payment to it.
