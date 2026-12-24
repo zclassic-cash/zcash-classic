@@ -31,7 +31,7 @@ async function opened() {
 async function launch(s, extra = {}) {
   const launcher = extra.launcher || address(21), keys = Z.randomKeys();
   s.chain.fund(launcher, 30n * SOL);
-  const made = await s.pad.create({ name: "Lantern", symbol: "lamp", description: "A coin for the tests.", launcher, payout: keys.address, web: "https://lantern.test", ...extra });
+  const made = await s.pad.create({ name: "Classic", symbol: "zclassic", description: "A coin for the tests.", launcher, payout: keys.address, web: "https://classic.test", ...extra });
   const { signature } = await s.pad.relay(made.transaction);
   const after = await s.pad.launched(made.id, signature);
   return { ...made, launcher, keys, after };
@@ -83,14 +83,14 @@ test("launch: one transaction for the launcher, the coin's own wallet as creator
   assert.deepEqual(made.signers, [made.launcher, made.mint]);
   assert.equal(made.after.stage, "live");
   const [coin] = await s.pad.list();
-  assert.equal(coin.symbol, "LAMP"); assert.equal(coin.stage, "curve"); assert.equal(coin.launcher, made.launcher);
+  assert.equal(coin.symbol, "ZCLASSIC"); assert.equal(coin.stage, "curve"); assert.equal(coin.launcher, made.launcher);
   assert.equal((await s.chain.coin(made.mint)).creator, coin.solanaWallet);
   assert.notEqual(coin.solanaWallet, made.launcher);
   assert.equal(await s.chain.balance(coin.solanaWallet), RULES.reserve);
   assert.ok((await s.chain.holding(made.launcher, made.mint)).units > 0n, "the first buy went to the launcher");
   assert.ok(!JSON.stringify(coin).includes(made.keys.address), "the launcher's private address is never shown");
   const meta = await s.pad.meta(made.id);
-  assert.equal(meta.symbol, "LAMP"); assert.ok(meta.external_url.includes(made.id));
+  assert.equal(meta.symbol, "ZCLASSIC"); assert.ok(meta.external_url.includes(made.id));
 });
 
 test("launch: what is refused, and that a refusal stores nothing", async () => {
@@ -128,7 +128,7 @@ test("fees: a trade's creator fee goes into the layer, four fifths to the coin's
   const found = [];
   for (const b of blocks) for (const e of b.entries) { const hit = e.hint ? await Z.readPayment(e.hint, made.keys) : null; if (hit && hit.oneTimeAddress === e.to) found.push({ ...e, note: hit.note }); }
   assert.equal(found.length, 1);
-  assert.equal(found[0].lamports, coin.vault.paidToLauncher); assert.equal(found[0].from, coin.vault.address); assert.match(found[0].note, /LAMP/);
+  assert.equal(found[0].lamports, coin.vault.paidToLauncher); assert.equal(found[0].from, coin.vault.address); assert.match(found[0].note, /ZCLASSIC/);
   // Nothing more happens until there is more to move.
   assert.deepEqual(Object.values((await s.pad.tick()).coins), ["nothing"]);
   assert.equal((await s.pad.status()).inVaults, coin.vault.lamports);
@@ -255,7 +255,7 @@ test("routes: reads, refusals, limits and the clock's secret", async () => {
   assert.equal((await call("GET", "/api/pad/coin", { query: { id: "000000000000" } })).status, 404);
   assert.equal((await call("GET", "/api/pad/quote", { query: { id: made.id, side: "buy", amount: "100000000" } })).body.side, "buy");
   assert.equal((await call("GET", "/api/pad/quote", { query: { id: made.id, side: "hold", amount: "1" } })).status, 400);
-  assert.equal((await call("GET", "/api/pad/meta/" + made.id + ".json")).body.symbol, "LAMP");
+  assert.equal((await call("GET", "/api/pad/meta/" + made.id + ".json")).body.symbol, "ZCLASSIC");
   assert.equal((await call("GET", "/api/pad/image/" + made.id)).status, 404);
   assert.equal((await call("POST", "/api/pad/coins", { body: null })).body.error.code, "bad-json");
   assert.equal((await call("POST", "/api/pad/coins", { body: { name: "A" } })).body.error.code, "bad-name");
