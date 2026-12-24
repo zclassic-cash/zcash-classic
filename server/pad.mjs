@@ -176,10 +176,11 @@ export function createPad({ store, chain, layer, seeds, site, now = () => Date.n
   let pinned = { at: 0, value: null };
   async function officialToken() {
     if (!official || !official.mint) return null;
-    if (pinned.value && now() - pinned.at < 20_000) return pinned.value;
+    if (pinned.value && now() - pinned.at < 60_000) return pinned.value;
     const c = (await chain.coins([official.mint]).catch(() => ({})))[official.mint];
-    const value = { mint: official.mint, symbol: official.symbol, ...(c ? { stage: c.stage, price: c.price, marketCap: c.marketCap, supply: c.supply, decimals: c.decimals } : {}) };
-    pinned = { at: now(), value };
+    // When Solana does not answer, the figures read last are shown again and the read is tried a little later.
+    const value = c ? { mint: official.mint, symbol: official.symbol, stage: c.stage, price: c.price, marketCap: c.marketCap, supply: c.supply, decimals: c.decimals } : pinned.value || { mint: official.mint, symbol: official.symbol };
+    pinned = { at: c ? now() : now() - 45_000, value };
     return value;
   }
   async function holding({ coin: which, owner }) {

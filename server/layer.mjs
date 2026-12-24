@@ -227,7 +227,7 @@ export function createLayer({ store, solana, keys, mode = "open", now = () => Da
       }
       try { await store.writeHead(head, tag); } catch (e) { if (e instanceof Conflict && attempt < 6) continue; throw e; }
       // If this write fails the block is not lost: it is in the head's tail, and the next tick writes it again.
-      if (block) { await store.putBlock(block).catch(() => {}); heldCache.at = 0; tokenCache.at = 0; } // what the vault holds is read again after every block
+      if (block) { await store.putBlock(block).catch(() => {}); heldCache = { at: 0, value: null }; tokenCache = { at: 0, value: null }; } // what the vault holds is read again after every block
       return block || true;
     }
   }
@@ -403,14 +403,14 @@ export function createLayer({ store, solana, keys, mode = "open", now = () => Da
   async function status() {
     const { head } = await load();
     const state = L.importState(head.state);
-    if (now() - heldCache.at > 10_000) { try { heldCache = { at: now(), value: (await solana.balance(vault)).toString() }; } catch { heldCache = { at: now(), value: null }; } }
+    if (now() - heldCache.at > 10_000) { try { heldCache = { at: now(), value: (await solana.balance(vault)).toString() }; } catch { heldCache = { at: now() - 7_000, value: heldCache.value }; } }
     let leaving = 0n, funded = 0;
     for (const e of state.exits.values()) leaving += e.lamports;
     for (const a of state.accounts.values()) if (a.balance > 0n) funded++;
     // The token: what the layer says is inside, against what the vault's token account holds on Solana.
     let tokenPart = {};
     if (token) {
-      if (now() - tokenCache.at > 10_000) { try { tokenCache = { at: now(), value: (await solana.tokenBalance(token.account)).toString() }; } catch { tokenCache = { at: now(), value: null }; } }
+      if (now() - tokenCache.at > 10_000) { try { tokenCache = { at: now(), value: (await solana.tokenBalance(token.account)).toString() }; } catch { tokenCache = { at: now() - 7_000, value: tokenCache.value }; } }
       let tleaving = 0n, tfunded = 0;
       for (const e of state.token.exits.values()) tleaving += e.amount;
       for (const v of state.token.accounts.values()) if (v > 0n) tfunded++;
