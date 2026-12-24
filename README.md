@@ -34,6 +34,21 @@ The sender and the amount stay public. What is hidden is who received the paymen
     node server/serve.mjs          # http://localhost:8815
     node scripts/check-mainnet.mjs # simulation only, nothing is sent
 
+## The launchpad
+
+`/launchpad` launches coins on Raydium LaunchLab (SOL curve, one billion coins, a Raydium pool at 85 SOL with its liquidity burned). The launcher signs one transaction, about 0.021 SOL. The pool's creator is a Solana wallet made for that coin alone, so the coin's creator fee (1% of every trade) can only go where the engine sends it: into the layer, to an address of the layer that belongs to the coin, its vault.
+
+- **Sweep.** Once 0.01 SOL is waiting, the coin's wallet claims it, unwraps it and sends it to the layer's vault with the memo `zcd:1:<coin vault>`, in one transaction.
+- **Share.** One fifth of what a vault receives is paid, inside the layer, to a one-time address of the launcher's private address.
+- **Burn.** A holder burns coins on Solana with the memo `zcr:1:<coin id>:<one-time address>:<hint>`. When the burn is final, the vault pays `vault * burned / circulating` to that address.
+
+Custody: every coin wallet and every vault is derived from the operator's secret (`server/pad.mjs`, `padSeeds`). A burn is paid by the engine, not by a program. Not audited.
+
+`server/pad-chain.mjs` builds every transaction (Raydium SDK), `server/pad.mjs` is the engine, `server/pad-api.mjs` the routes under `/api/pad`, `server/pad-fake.mjs` a stand-in for Solana used by the tests and the local server.
+
+    node --test test/pad.test.mjs          the whole path against the stand-in: launch, trade, sweep, share, burn
+    node scripts/check-pad-mainnet.mjs     every transaction rehearsed by Solana mainnet; nothing is sent
+
 ## Phones
 
 The site works on iPhone and Android. A phone's browser has no wallet extension, so Connect wallet offers to reopen the

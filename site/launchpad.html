@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zcash Classic · Launchpad</title>
+<meta name="description" content="Launch a coin on Raydium in one signature. 1% of every trade goes into the layer, to that coin's vault. Burn the coin and the vault pays your share.">
+<meta property="og:title" content="Zcash Classic · Launchpad">
+<meta property="og:description" content="Launch a coin on Raydium in one signature. Every trade fills its vault inside the layer.">
+<meta property="og:image" content="assets/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0C0B09">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/vaults.webp" imagesrcset="assets/vaults-1344.webp 1344w, assets/vaults.webp 2688w" imagesizes="(max-width:900px) 220vw, 100vw">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pad.css">
+</head>
+<body data-view="home">
+<a class="skip" href="#coins">Skip to the coins</a>
+
+<header class="hero padhero" id="top">
+  <img class="bg" src="assets/vaults.webp" srcset="assets/vaults-1344.webp 1344w, assets/vaults.webp 2688w" sizes="(max-width:900px) 220vw, 100vw" alt="" width="2688" height="1152">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="./"><img src="assets/logo.png" alt="" width="180" height="120">Zcash Classic</a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+    <div class="links" id="links">
+      <a href="#/">Coins</a><a href="#/launch">Launch</a><a href="#/how">How it works</a><a href="docs.html#launchpad">Docs</a><a href="./">Layer</a>
+    </div>
+    <div class="soc">
+      <button class="ca" type="button" hidden aria-label="Copy the token address"><b>CA</b><span></span></button>
+      <a class="ic" data-link="x" href="#" aria-label="Zcash Classic on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+      <a class="ic" data-link="github" href="#" aria-label="Zcash Classic on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <button class="wal" type="button" data-wallet>Connect wallet</button>
+    </div>
+  </nav>
+
+  <div class="t">
+    <h1>Launch a coin on Raydium. Every trade fills its vault.</h1>
+    <p class="lead">One signature launches the coin. 1% of every trade goes into the layer, to that coin's own vault. Burn the coin and the vault pays you your share.</p>
+    <div class="cta"><a class="btn b1" href="#/launch">Launch a coin</a><a class="btn b2" href="#/how">How it works</a></div>
+  </div>
+
+  <dl class="terms" id="terms" aria-label="Terms of every coin">
+    <div><dt>To the coin's vault</dt><dd>1% of every trade</dd></div>
+    <div><dt>Launch</dt><dd>one signature, about 0.021 SOL</dd></div>
+    <div><dt>Curve</dt><dd>Raydium LaunchLab, in SOL</dd></div>
+    <div><dt>Leaves the curve at</dt><dd>85 SOL, liquidity burned</dd></div>
+  </dl>
+</header>
+
+<main>
+<!-- ─────────────── coins ─────────────── -->
+<section class="sec view-home" id="coins">
+  <div class="head"><p class="eyebrow">Coins</p><h2>Each one has a vault inside the layer.</h2>
+  <p>Prices and curves are read on Solana. Vaults are read in the layer's ledger, which anyone can replay.</p></div>
+  <div class="pcards" id="cards" aria-live="polite"><p class="hint">Reading the launchpad…</p></div>
+</section>
+
+<!-- ─────────────── how ─────────────── -->
+<section class="sec view-home" id="how">
+  <div class="head"><p class="eyebrow">How it works</p><h2>A coin's fees do not go to a person. They go to its vault.</h2>
+  <p>On Raydium LaunchLab, 1% of each trade belongs to the pool's creator. Here the creator is a wallet made for that coin alone, and what it earns can only go one way: into the layer.</p></div>
+  <ol class="psteps">
+    <li><b>Launch</b><h3>One transaction, signed by you</h3><p>It creates the coin and its curve on Raydium LaunchLab, with a first buy if you want one. The coin's address ends in ZC.</p></li>
+    <li><b>Trade</b><h3>1% of every trade is set aside</h3><p>Buys and sells happen on the curve, here or anywhere that trades LaunchLab coins. After 85 SOL the coin moves to a Raydium pool and the 1% continues.</p></li>
+    <li><b>Vault</b><h3>The fees enter the layer</h3><p>They are sent to the layer's vault on Solana and credited to the coin's own address in the layer: four fifths stay there, one fifth goes to the launcher's private address.</p></li>
+    <li><b>Burn</b><h3>Burn the coin, take your share</h3><p>Burn coins on Solana and the vault pays vault &times; burned &divide; circulating to a one-time address that only your key can spend. Those who stay own more of what is left.</p></li>
+  </ol>
+
+  <div class="pfacts" id="facts"></div>
+  <p class="fine" style="margin-top:22px">Custody, said plainly: each coin's Solana wallet and its vault in the layer are derived from the operator's secret, the same operator that holds the layer's vault. The operator cannot change where a coin's creator fees go on Solana, but what is inside the layer is in its custody. Not audited.</p>
+</section>
+
+<section class="sec view-home faq" id="faq">
+  <div class="head"><p class="eyebrow">Questions</p><h2>Before you launch or burn.</h2></div>
+  <details><summary>What does a launch cost?</summary><p>About 0.021 SOL: Solana's rent for the coin, its curve and its metadata, plus 0.006 SOL sent to the coin's own wallet so it can pay the network fees of moving its creator fees into the layer. A first buy is on top, if you add one. The launchpad adds no fee to the launch.</p></details>
+  <details><summary>Where do the fees of a trade go?</summary><p>1.5% of each trade on the curve: 0.25% to Raydium, 0.25% to the launchpad's treasury, 1% to the coin's creator wallet, which sends it into the layer. Of what the vault receives, four fifths stay for holders and one fifth is paid to the launcher. After the curve, in the Raydium pool: 0.25% to the pool and 1% to the creator wallet, of which Raydium's pool program passes on 95%.</p></details>
+  <details><summary>How do I receive what the vault pays me?</summary><p>Inside the layer, on a one-time address made from your private address. Open the <a href="./#address">Collect tab</a> with the same wallet: the payment shows there, and you can pay with it inside the layer or exit it to Solana as SOL.</p></details>
+  <details><summary>What does circulating mean?</summary><p>The coin's supply on Solana minus what its curve still holds for sale. Burned coins leave the supply, so each burn is counted against what circulated just before it. Coins sitting in the Raydium pool after graduation count as circulating.</p></details>
+  <details><summary>Who can touch a vault?</summary><p>The operator. A vault is an address of the layer whose key is derived from the operator's secret, and the SOL behind it sits in the layer's vault on Solana. The engine only pays a vault out for a burn that is final on Solana, or for the launcher's fifth; every payment is an entry in a public block. Nothing on Solana forces it.</p></details>
+  <details><summary>Is this Raydium's launchpad?</summary><p>No. Coins are created by Raydium's LaunchLab program and trade on its curve, but this page and its engine are an independent project, not affiliated with Raydium, Zcash, Electric Coin Co. or Zclassic.</p></details>
+</section>
+
+<!-- ─────────────── launch ─────────────── -->
+<section class="sec view-launch" id="launch">
+  <div class="head"><p class="eyebrow">Launch</p><h2>Your coin, on Raydium, in one signature.</h2>
+  <p>Nothing is created before you sign. The transaction is rehearsed on Solana first, and you see its exact cost.</p></div>
+  <form class="lform" id="lf" novalidate>
+    <div class="lcol">
+      <div class="two"><div><label class="lab" for="lf-name">Name</label><input id="lf-name" maxlength="32" autocomplete="off" required placeholder="Lantern"></div>
+      <div><label class="lab" for="lf-symbol">Ticker</label><input id="lf-symbol" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="LAMP"></div></div>
+      <label class="lab" for="lf-about">Description</label><textarea id="lf-about" maxlength="280" rows="3" placeholder="What the coin is, in a sentence or two."></textarea>
+      <label class="lab" for="lf-file">Picture</label>
+      <div class="pic"><img id="lf-preview" alt="" hidden width="96" height="96"><div><input id="lf-file" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">Square works best. It is resized in your browser before it is sent.</p></div></div>
+      <div class="two"><div><label class="lab" for="lf-x">X link</label><input id="lf-x" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://x.com/…"></div>
+      <div><label class="lab" for="lf-web">Website</label><input id="lf-web" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…"></div></div>
+      <label class="lab" for="lf-buy">First buy, in SOL</label><input id="lf-buy" inputmode="decimal" autocomplete="off" placeholder="0" value="">
+      <p class="hint">Optional. It happens in the same transaction, before anyone else can trade, and the coins go to your wallet.</p>
+      <div class="labrow"><label class="lab" for="lf-payout">Your private address, for your fifth of the fees</label><button class="mini" type="button" id="lf-mine">Use mine</button></div>
+      <textarea id="lf-payout" rows="2" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="zcc1…"></textarea>
+      <p class="hint">Your share is paid inside the layer, on a fresh one-time address each time. This address is never shown on the coin's page.</p>
+    </div>
+    <aside class="lside">
+      <h3>What you sign</h3>
+      <ul class="lsum">
+        <li><span>Supply</span><b>1,000,000,000</b></li>
+        <li><span>On the curve</span><b>79.31%</b></li>
+        <li><span>Leaves the curve at</span><b>85 SOL</b></li>
+        <li><span>To the coin's vault</span><b>1% of every trade</b></li>
+        <li><span>Creator of the pool</span><b>the coin's own wallet</b></li>
+        <li><span>Cost</span><b id="lf-cost">about 0.021 SOL</b></li>
+      </ul>
+      <button class="btn b1" type="submit" id="lf-go">Launch the coin</button>
+      <ol class="lprog" id="lf-prog" hidden><li>Prepared and rehearsed on Solana</li><li>Signed in your wallet</li><li>Sent to Solana</li><li>The curve is on Solana</li></ol>
+      <div class="msg" id="lf-msg" role="status" aria-live="polite"></div>
+    </aside>
+  </form>
+</section>
+
+<!-- ─────────────── one coin ─────────────── -->
+<section class="sec view-coin" id="coin">
+  <a class="back" href="#/">← All coins</a>
+  <div id="c-head" class="chead"></div>
+  <div class="ccols">
+    <div class="pbox" id="c-trade">
+      <h3>Trade</h3>
+      <div id="c-trade-on">
+        <fieldset class="seg"><legend class="lab">Side</legend><div class="opts">
+          <label><input type="radio" name="side" value="buy" checked>Buy<small>pay in SOL</small></label>
+          <label><input type="radio" name="side" value="sell">Sell<small>receive SOL</small></label></div></fieldset>
+        <div class="labrow"><label class="lab" for="c-amount" id="c-amount-lab">Amount, in SOL</label><button class="mini" type="button" id="c-max" hidden>Max</button></div>
+        <input id="c-amount" inputmode="decimal" autocomplete="off" placeholder="0.1">
+        <p class="hint" id="c-quote">Type an amount to see what you get.</p>
+        <div class="row"><button class="btn b1" type="button" id="c-go">Buy</button></div>
+      </div>
+      <div id="c-trade-off" hidden><p>This coin left its curve. It trades in its Raydium pool now, and 1% of each trade there still goes to its vault.</p><div class="row"><a class="btn b1" id="c-raydium" target="_blank" rel="noopener" href="#">Trade on Raydium</a></div></div>
+      <div class="msg" id="c-msg" role="status" aria-live="polite"></div>
+    </div>
+    <div class="pbox" id="c-vault">
+      <h3>Vault</h3>
+      <p class="pbig"><b id="v-now"></b><span>in the vault, inside the layer</span></p>
+      <ul class="lsum" id="v-lines"></ul>
+      <div class="burn">
+        <div class="labrow"><label class="lab" for="b-amount">Burn, in coins</label><button class="mini" type="button" id="b-max" hidden>Max</button></div>
+        <input id="b-amount" inputmode="decimal" autocomplete="off" placeholder="1000000">
+        <p class="hint" id="b-quote">A burn cannot be undone. The vault pays your share inside the layer, to a one-time address of your private address.</p>
+        <div class="row"><button class="btn b2" type="button" id="b-go">Burn and take my share</button></div>
+        <div class="msg" id="b-msg" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+  <div class="ccols lists">
+    <div><h3>Burns</h3><div class="plist" id="c-burns"></div></div>
+    <div><h3>Fees moved into the layer</h3><div class="plist" id="c-sweeps"></div></div>
+  </div>
+  <div class="pfacts" id="c-facts"></div>
+</section>
+</main>
+
+<footer class="foot">
+  <a class="brand" href="./"><img src="assets/logo.png" alt="" width="180" height="120">Zcash Classic</a>
+  <p>Independent project. Not affiliated with Raydium, Zcash, Electric Coin Co. or Zclassic. Not audited.</p>
+  <div class="soc"><a href="docs.html#launchpad">Docs</a>
+    <a class="ic" data-link="x" href="#" aria-label="Zcash Classic on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+    <a class="ic" data-link="github" href="#" aria-label="Zcash Classic on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+  </div>
+</footer>
+
+<dialog class="pick" id="pick" aria-labelledby="pick-h"><h2 id="pick-h">Connect a wallet</h2><div id="pick-list"></div><button class="btn b2" type="button" data-close>Cancel</button></dialog>
+<script type="module" src="pad.js"></script>
+</body>
+</html>

@@ -134,6 +134,37 @@ x = await get("/llms.txt"); check(x.r.status === 200 && x.text.includes(site), "
   check(["https://phantom.com/ul/browse/", "https://solflare.com/ul/v1/browse/", "https://backpack.app/ul/v1/browse/"].every((u) => js.text.includes(u)) && /#pay=/.test(js.text), "on a phone, Connect offers to open the page in Phantom, Solflare or Backpack, and a pay link opens the Pay tab");
   check(man.r.status === 200 && m?.name === "Zcash Classic" && m.icons?.length >= 2 && icons.every(Boolean), "the home-screen manifest and its icons are served");
 }
+{ // the launchpad
+  const page = await get("/launchpad"), js = await get("/pad.js"), css = await get("/pad.css");
+  check(page.r.status === 200 && page.text.includes("Every trade fills its vault") && /data-wallet/.test(page.text) && /data-link="x"/.test(page.text) && /data-link="github"/.test(page.text), "the launchpad page answers, with its wallet button and its links");
+  check(js.r.status === 200 && js.text.includes("/burn/build") && css.r.status === 200, "its script and its style are served");
+  const pic = await fetch(site + "/assets/vaults.webp"); check(pic.status === 200, "its picture is served");
+  const st = await get("/api/pad"), pad = json(st.text);
+  check(st.r.status === 200 && ["open", "setup"].includes(pad?.mode) && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(pad.treasury || "") && pad.custody?.kind === "custodial", "the launchpad says what it is: " + pad?.mode + ", treasury " + String(pad?.treasury).slice(0, 6) + "…, custodial");
+  check(!/null|"dry"|placeholder/.test(st.text), "its answer carries no empty field");
+  const list = await get("/api/pad/coins"), coins = json(list.text);
+  check(list.r.status === 200 && Array.isArray(coins?.coins) && !/null/.test(list.text), "the list of coins answers (" + (coins?.coins?.length ?? "?") + " launched here" + (coins?.official ? ", the project's token first" : "") + ")");
+  const hl = json((await get("/api/health")).text);
+  check(hl?.launchpad?.status === "/api/pad" && hl.routes.includes("/api/pad/coins") && /launchpad/i.test(hl.summary), "health names the launchpad and its routes");
+  if (pad?.mode === "open") {
+    const acct = (await rpc("getMultipleAccounts", [[pad.platform], { encoding: "base64", dataSlice: { offset: 0, length: 0 } }])).body?.result?.value?.[0];
+    check(!!acct && acct.owner === "LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj", "its platform exists on Solana and belongs to Raydium LaunchLab");
+    // A launch prepared for a wallet that holds nothing is refused after its rehearsal on Solana, and stores nothing.
+    const dry = await fetch(site + "/api/pad/coins", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Check", symbol: "CHECK", launcher: "7vUkugFWjkzvcR4B7cjck1XQ6eqLDPGwouquLgjUpaSK", payout: "zcc1qqqq" }) });
+    const dj = json(await dry.text());
+    check(dry.status === 400 && dj?.error?.code === "bad-payout", "a launch with a wrong private address is refused (" + dj?.error?.code + ")");
+    for (const c of (coins.coins || []).slice(0, 2)) {
+      const one = json((await get("/api/pad/coin?id=" + c.id)).text);
+      check(one?.mint === c.mint && /ZC$/.test(c.mint) && one.vault?.address && Array.isArray(one.burns), "coin " + c.symbol + ": its page answers, its address ends in ZC, its vault is " + String(one?.vault?.address).slice(0, 6) + "…");
+      const inLayer = (await fetch(site + "/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "zcc_getBalance", params: [one.vault.address] }) }).then((r) => r.json()).catch(() => null))?.result;
+      check(inLayer && BigInt(inLayer.lamports ?? inLayer.balance ?? 0) >= BigInt(one.vault.lamports), "coin " + c.symbol + ": the layer's own ledger holds what its vault shows");
+    }
+  }
+  const bad = await fetch(site + "/api/pad/coins", { method: "POST", headers: { "content-type": "application/json" }, body: "{" });
+  check(bad.status === 400, "a broken request to the launchpad is refused cleanly (" + bad.status + ")");
+  const tick = await fetch(site + "/api/pad/tick"); check(tick.status === 401, "the launchpad's clock refuses a stranger");
+  x = await get("/source/server/pad.mjs.txt"); check(x.r.status === 200 && x.text.includes("payFromVault"), "the launchpad's engine is published");
+}
 x = await get("/source/test/api.test.mjs.txt"); check(x.r.status === 200, "the API's tests are published");
 console.log(failed ? "\n" + failed + " check(s) failed." : "\nAll checks passed.");
 process.exit(failed ? 1 : 0);

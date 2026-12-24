@@ -28,7 +28,7 @@ const fail = (status, code, message, extra = {}) => json(status, { error: { code
 const sol = (lamports) => { const n = BigInt(lamports), whole = n / 1_000_000_000n, rest = (n % 1_000_000_000n).toString().padStart(9, "0").replace(/0+$/, ""); return whole + (rest ? "." + rest : ""); };
 class NodeError extends Error { constructor(message, status) { super(message); this.status = status; } }
 
-export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = "", links = {}, fetchImpl = fetch, layer = null, tickSecret = "", now = () => Date.now(), timeoutMs = 9000 } = {}) {
+export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = "", links = {}, fetchImpl = fetch, layer = null, pad = null, padPaths = {}, tickSecret = "", now = () => Date.now(), timeoutMs = 9000 } = {}) {
   const nodes = (rpcUrls && rpcUrls.length ? rpcUrls : rpcUrl ? [rpcUrl, ...NODES.filter((n) => n !== rpcUrl)] : NODES).slice(0, 4);
   let id = 0, preferred = 0;
   const hits = new Map();
@@ -154,6 +154,7 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
         : "Private addresses on Solana. The server holds no key and no funds: it reads Solana, relays signed transactions and answers questions about addresses and payments." },
       servers: [{ url: site || "/" }],
       paths: {
+        ...(pad ? padPaths : {}),
         "/api/health": { get: { summary: "What this is, the constants a client needs, and the latest Solana slot read by the server.", responses: ok("JSON") } },
         "/api/feed": { get: { summary: "Payment memos listed at the registry address, newest first.", parameters: [{ name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 1000 } }, { name: "before", in: "query", description: "A transaction signature: read older entries.", schema: { type: "string" } }], responses: ok("JSON") } },
         "/api/payment": { get: { summary: "Reads one transaction from Solana and says whether it is a payment made with this protocol, and what everyone can see of it.", parameters: [{ name: "signature", in: "query", required: true, schema: { type: "string" } }], responses: { ...ok("JSON"), 404: { description: "Solana does not know this signature." } } } },
@@ -198,10 +199,13 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
       if (path === "/api/health") {
         let solana;
         try { solana = await slot(); } catch { solana = lastSlot; }
+        // The launchpad, when there is one: said in the same answer as everything else this site holds.
+        const launchpad = pad ? await pad.status().catch(() => null) : null;
+        const padOpen = !!launchpad && launchpad.mode !== "closed";
         return json(200, {
           product: PRODUCT,
           summary: layer
-            ? "A layer 2 on Solana for private payments: a second ledger whose block hashes are written on Solana. It is custodial: one operator seals the blocks and holds the key of the vault. Inside the layer, SOL behind a post-quantum address (zcq1…) moves only with an ML-DSA-65 signature; Solana, the vault and the operator sign with ed25519." + (layer.token ? " The layer also carries $" + layer.token.symbol + ": it enters from Solana, pays between one-time addresses at no cost, and exits back to Solana." : "") + " Payments made directly on Solana need no operator and no custody."
+            ? "A layer 2 on Solana for private payments: a second ledger whose block hashes are written on Solana. It is custodial: one operator seals the blocks and holds the key of the vault. Inside the layer, SOL behind a post-quantum address (zcq1…) moves only with an ML-DSA-65 signature; Solana, the vault and the operator sign with ed25519." + (layer.token ? " The layer also carries $" + layer.token.symbol + ": it enters from Solana, pays between one-time addresses at no cost, and exits back to Solana." : "") + (padOpen ? " Its launchpad launches coins on Raydium LaunchLab whose creator fees enter the layer, into a vault per coin that holders redeem by burning." : "") + " Payments made directly on Solana need no operator and no custody."
             : "Private addresses on Solana. One address to publish; each payment lands on a one-time Solana address that only the recipient's key can find and spend.",
           network, registry: REGISTRY_ADDRESS,
           ...(solana ? { solana } : {}),
@@ -224,13 +228,19 @@ export function createApp({ rpcUrl, rpcUrls, network = "mainnet-beta", site = ""
             role: "carried by the layer: it enters from Solana, pays between one-time addresses with no fee, and exits back to Solana",
             vaultAccount: layer.token.account, custody: "the vault's token account, in the operator's custody like the vault's SOL", status: "/api/layer",
           } } : {}),
+          ...(padOpen ? { launchpad: {
+            open: launchpad.open, page: site + "/launchpad", status: "/api/pad", coins: launchpad.coins, inVaults: launchpad.inVaults,
+            what: "coins launched on Raydium LaunchLab in one signature; 1% of every trade is the coin's creator fee, and it goes into the layer: four fifths to the coin's vault, one fifth to the launcher's private address; burning the coin pays vault * burned / circulating to a one-time address",
+            custody: "custodial: each coin's Solana wallet and its vault inside the layer are derived from the operator's secret",
+            treasury: launchpad.treasury, platform: launchpad.platform,
+          } } : {}),
           // What is post-quantum, and what is not.
           ...(layer ? { postQuantum: {
             scheme: Q.SCHEME, standard: Q.STANDARD, publicKeyBytes: Q.PUBLIC_KEY_BYTES, signatureBytes: Q.SIGNATURE_BYTES, address: "zcq1…",
             covers: "SOL behind a post-quantum address inside the layer: every entry that moves it carries an ML-DSA signature, checked by the operator and by every replay",
             doesNotCover: ["Solana transactions (ed25519)", "the vault and the operator's keys (ed25519)", "one-time addresses (ed25519)", "privacy: a post-quantum address is public and reused"],
           } } : {}),
-          routes: Object.keys(ROUTES).filter((r) => (layer ? !r.includes("/dev/") && !r.endsWith("/tick") : !r.startsWith("/api/layer"))),
+          routes: [...Object.keys(ROUTES).filter((r) => (layer ? !r.includes("/dev/") && !r.endsWith("/tick") : !r.startsWith("/api/layer"))), ...(padOpen ? Object.keys(padPaths) : [])],
           relay: { methods: ALLOWED, perMinute: LIMITS.rpc, sendsPerMinute: LIMITS.send },
           docs: site + "/docs", source: site + "/source/", openapi: site + "/api/openapi.json",
           site, links: Object.fromEntries(Object.entries(links).filter(([, v]) => v)), // a link that is not set is left out

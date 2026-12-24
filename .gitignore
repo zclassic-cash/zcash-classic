@@ -3,3 +3,4 @@ data
 .vercel
 .env*
 server/.vercel-entry.mjs
+package-lock.json

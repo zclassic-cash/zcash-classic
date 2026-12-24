@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/hero.webp" imagesrcset="assets/hero-1280.webp 1280w, assets/hero.webp 2560w, assets/hero-3840.webp 3840w" imagesizes="(max-width:900px) 200vw, 112vw">
-<script>document.documentElement.dataset.layer=(function(){try{return localStorage.getItem("zcc.layer")==="on"}catch(e){return false}})()?"on":"off"</script>
+<script>document.documentElement.dataset.layer=(function(){try{return localStorage.getItem("zcc.layer")==="on"}catch(e){return false}})()?"on":"off";document.documentElement.dataset.pad=(function(){try{return localStorage.getItem("zcc.pad")==="on"}catch(e){return false}})()?"on":"off"</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -31,7 +31,7 @@
     <a class="brand" href="#top"><img src="assets/logo.png" alt="" width="180" height="120">Zcash Classic</a>
     <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
     <div class="links" id="links">
-      <a href="#address">Address</a><a class="l2" href="#layer">Layer</a><a class="l2" href="#quantum">Quantum</a><a class="l2" href="#rpc">RPC</a><a href="#keys">Keys</a><a href="#mechanism">Mechanism</a><a href="docs.html">Docs</a>
+      <a href="#address">Address</a><a class="l2" href="#layer">Layer</a><a class="l2 pad" href="launchpad">Launchpad</a><a class="l2" href="#quantum">Quantum</a><a class="l2" href="#rpc">RPC</a><a href="#keys">Keys</a><a href="#mechanism">Mechanism</a><a href="docs.html">Docs</a>
     </div>
     <div class="soc">
       <button class="ca" type="button" hidden aria-label="Copy the token address"><b>CA</b><span></span></button>
@@ -203,6 +203,17 @@
 </section>
 
 <!-- ─────────────── the token ─────────────── -->
+<section class="sec l2 pad" id="launchpad">
+  <div class="head"><p class="eyebrow">Launchpad</p><h2>Launch a coin on Raydium. Every trade fills its vault.</h2>
+  <p>A coin launched here trades on Raydium LaunchLab like any other. What changes is where its creator fee goes: into the layer, to a vault that belongs to that coin.</p></div>
+  <div class="cards">
+    <article><p class="lab">Launch</p><h3>One signature</h3><p>Your wallet signs one transaction. It creates the coin and its curve, for about 0.021 SOL.</p></article>
+    <article><p class="lab">Vault</p><h3>1% of every trade</h3><p>The coin's own wallet is the creator of its pool. Its fees enter the layer: four fifths to the coin's vault, one fifth to the launcher's private address.</p></article>
+    <article><p class="lab">Burn</p><h3>Your share of the vault</h3><p>Burn the coin on Solana and the vault pays vault &times; burned &divide; circulating to a one-time address only you can spend.</p></article>
+  </div>
+  <div class="row"><a class="btn b1" href="launchpad">Open the launchpad</a><a class="btn b2" href="launchpad#/launch">Launch a coin</a></div>
+</section>
+
 <section class="sec l2 tkn" id="token">
   <div class="head"><p class="eyebrow">$ZCLASSIC</p><h2>The token moves inside the layer.</h2>
   <p>$ZCLASSIC is the token the layer carries. Move it in from your wallet, pay any private address with it at no cost, and take it back to Solana when you want. Like SOL inside the layer, it lands on one-time addresses that only the recipient can find.</p></div>

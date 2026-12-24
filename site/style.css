@@ -17,6 +17,7 @@ code{font-family:var(--mono);font-size:.82em}
 
 [data-layer="off"] .l2,[data-layer="on"] .l1{display:none!important}
 html:not([data-token="on"]) .tkn{display:none!important}
+html:not([data-pad="on"]) .pad{display:none!important}
 main{counter-reset:sec}
 .sec>.head>.eyebrow::before{counter-increment:sec;content:counter(sec,decimal-leading-zero) " · "}
 
@@ -407,4 +408,26 @@ form .labrow .lab{margin:0}
   [data-layer="on"] .nav{gap:12px}
   [data-layer="on"] .links{gap:9px;font-size:11px}
   [data-layer="on"] .links a[href="#keys"]{display:none}
+}
+
+/* one more link in the bar: the launchpad */
+@media (min-width:901px) and (max-width:1460px){
+  [data-layer="on"][data-pad="on"] .nav{gap:18px}
+  [data-layer="on"][data-pad="on"] .links{gap:14px;letter-spacing:.05em}
+  [data-layer="on"][data-pad="on"] .ca span{display:none}
+  [data-layer="on"][data-pad="on"] .ca{padding-right:0;margin-right:2px}
+}
+@media (min-width:901px) and (max-width:1190px){
+  [data-layer="on"][data-pad="on"] .nav{gap:14px}
+  [data-layer="on"][data-pad="on"] .links{gap:11px;letter-spacing:.02em;font-size:11.5px}
+  [data-layer="on"][data-pad="on"] .links a[href="docs.html"]{display:none}
+  [data-layer="on"][data-pad="on"] .wal{margin-left:4px;padding:0 10px}
+}
+@media (min-width:901px) and (max-width:1100px){
+  [data-layer="on"][data-pad="on"] .nav{gap:12px}
+  [data-layer="on"][data-pad="on"] .links{gap:9px;font-size:11px}
+  [data-layer="on"][data-pad="on"] .links a[href="#keys"]{display:none}
+}
+@media (min-width:901px) and (max-width:990px){
+  [data-layer="on"][data-pad="on"] .links a[href="#mechanism"]{display:none}
 }

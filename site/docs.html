@@ -98,6 +98,33 @@ address zcq1… = bech32m(SHA-256("zcash-classic/quantum/address/v1" ‖ pk))</p
 <li>A <code>zcq1</code> address is fixed and public. It does not hide who is paid; use a <code>zcc1</code> address for that.</li>
 <li>The page keeps the recovery code in the tab's memory only. Save it before moving anything.</li>
 </ul>
+<h2 id="launchpad">The launchpad</h2>
+<p>A coin launched on the <a href="launchpad">launchpad</a> is an ordinary Raydium LaunchLab coin on the SOL curve: one billion coins, 79.31% sold on the curve, a Raydium pool at 85 SOL with its liquidity tokens burned. One thing is particular to it. On LaunchLab, 1% of each trade belongs to the pool's creator; here the creator is a Solana wallet made for that coin alone, and what it earns is sent into the layer, to an address of the layer that belongs to the coin: its vault.</p>
+<table>
+<tr><th>Step</th><th>What happens</th><th>Where to check it</th></tr>
+<tr><td>Launch</td><td>The launcher signs one transaction. It creates the coin, its curve and its metadata, sends 0.006 SOL to the coin's wallet for its future network fees, and makes a first buy if one was asked for. The coin's own key signs too; its address ends in ZC.</td><td>The pool's <code>creator</code> on Solana is the coin's wallet, not the launcher.</td></tr>
+<tr><td>Sweep</td><td>When 0.01 SOL of creator fees is waiting, the coin's wallet claims it, unwraps it and sends it to the layer's vault in one transaction, with the memo <code>zcd:1:&lt;coin vault&gt;</code>. The layer credits the coin's vault like any other entry.</td><td>The transaction on Solana, then an <code>enter</code> entry in a block.</td></tr>
+<tr><td>Share</td><td>Of everything the vault receives, one fifth is paid to a one-time address of the launcher's private address, by a <code>pay</code> entry signed with the vault's key.</td><td>A <code>pay</code> entry from the vault's address.</td></tr>
+<tr><td>Burn</td><td>A holder burns coins on Solana with the memo <code>zcr:1:&lt;coin id&gt;:&lt;one-time address&gt;:&lt;hint&gt;</code>. Once Solana has made the burn final, the vault pays <code>vault &times; burned &divide; circulating</code> to that one-time address, where circulating is the supply minus what the curve still holds, counted just before the burn.</td><td>The burn on Solana, then a <code>pay</code> entry from the vault's address to the address the memo names.</td></tr>
+</table>
+<p>Fees of a trade on the curve: 0.25% to Raydium, 0.25% to the launchpad's treasury, 1% to the coin's creator wallet. In the Raydium pool after graduation: 0.25% to the pool and 1% to the creator wallet, of which Raydium's pool program passes on 95%. The launchpad adds nothing to a launch.</p>
+<p>Custody: each coin's Solana wallet and its vault inside the layer are derived from the operator's secret. The operator cannot redirect a coin's creator fees on Solana (LaunchLab has no instruction that changes a pool's creator), but it holds the keys that claim them and the keys of every vault, and the SOL behind a vault sits in the layer's vault. A burn is paid by the engine, not by a program: nothing on Solana forces it. Not audited.</p>
+<table>
+<tr><th>Route</th><th>What it gives</th></tr>
+<tr><td><code>GET /api/pad</code></td><td>The launchpad: its treasury and platform on Solana, its terms, how much its vaults hold.</td></tr>
+<tr><td><code>GET /api/pad/coins</code></td><td>Every coin launched here: price, curve, supply, burned, circulating, vault.</td></tr>
+<tr><td><code>GET /api/pad/coin?id=</code></td><td>One coin, by its id or its Solana address, with its burns and its sweeps.</td></tr>
+<tr><td><code>GET /api/pad/quote?id=&amp;side=&amp;amount=</code></td><td>What a buy (lamports) or a sell (smallest units) gives on the curve.</td></tr>
+<tr><td><code>GET /api/pad/burn/quote?id=&amp;amount=</code></td><td>What the vault pays for a burn now.</td></tr>
+<tr><td><code>GET /api/pad/holding?id=&amp;owner=</code></td><td>What a wallet holds of a coin.</td></tr>
+<tr><td><code>POST /api/pad/coins</code></td><td>Prepares a launch. Returns one transaction, already signed by the coin's own key and rehearsed on Solana, for the launcher's wallet to sign.</td></tr>
+<tr><td><code>POST /api/pad/trade/build</code></td><td>An unsigned buy or sell on the curve, rehearsed first.</td></tr>
+<tr><td><code>POST /api/pad/burn/build</code></td><td>An unsigned burn carrying the memo above.</td></tr>
+<tr><td><code>POST /api/pad/burn/sent</code></td><td>Tells the launchpad a burn was sent; answers <code>not-final</code>, <code>waiting</code>, <code>paid</code> or <code>empty</code>.</td></tr>
+<tr><td><code>POST /api/pad/send</code></td><td>Relays a transaction its owner already signed.</td></tr>
+</table>
+<p>No route signs for a visitor. Limits per caller and per minute: 180 reads, 40 builds, 8 launches prepared, 40 sends. Sources: <a href="source/server/pad.mjs.txt">the engine</a>, <a href="source/server/pad-chain.mjs.txt">its transactions</a>, <a href="source/test/pad.test.mjs.txt">its tests</a>, <a href="source/scripts/check-pad-mainnet.mjs.txt">its rehearsal on mainnet</a>.</p>
+
 <h2 id="rpc">The layer's RPC</h2>
 <p>One route, <code>POST /rpc</code> (also <code>/api/layer/rpc</code>), speaks JSON-RPC 2.0. No key, no account. <code>GET /rpc</code> describes it. It answers from the layer's own ledger, the blocks the operator sealed and anyone can replay, and it takes entries signed by their sender. It is not a Solana node: it knows nothing of Solana accounts, and Solana's own methods are refused as unknown.</p>
 <pre>curl -s https://www.zclassic-cash.com/rpc \

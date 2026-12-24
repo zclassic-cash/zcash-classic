@@ -983,6 +983,12 @@ fetch("links.json").then((r) => r.json()).then((l) => {
 const menu = $(".menu");
 menu?.addEventListener("click", () => { const open = $("#links").classList.toggle("open"); menu.setAttribute("aria-expanded", open); });
 for (const a of $$("#links a")) a.addEventListener("click", () => { $("#links").classList.remove("open"); menu?.setAttribute("aria-expanded", "false"); });
+// The launchpad's link and section show where there is a launchpad.
+fetch("/api/pad").then((r) => (r.ok ? r.json() : null)).then((p) => {
+  const on = !!p && !!p.mode && p.mode !== "closed";
+  document.documentElement.dataset.pad = on ? "on" : "off";
+  try { localStorage.setItem("zcc.pad", on ? "on" : "off"); } catch {}
+}).catch(() => {});
 paintWallet();
 paintKeys();
 fromPayLink();
